@@ -131,6 +131,21 @@ input:disabled{opacity:.5}
 .tbd::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--tbd);flex:none}
 tr.pend>td:first-child{box-shadow:inset 3px 0 0 var(--tbd)}
 .pendn{display:block;color:var(--tbd);font-size:12px;font-weight:600;margin-top:2px}
+.btn{cursor:pointer}label.btn{margin:0}
+button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4a!important;color:#128c4a!important;background:#e9fbf0}
+@media (prefers-color-scheme:dark){button.wa{color:#4ade80;border-color:#22c55e}button.wa:hover{background:#12291b;color:#4ade80!important}}
+.imp{margin-bottom:18px;border-color:#25d366}
+.imp textarea{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.impl{display:grid;gap:10px;margin-top:14px}
+.impi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);display:grid;gap:8px}
+.impi.feito{opacity:.6}
+.impi header{all:unset;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.impi header label{display:flex;gap:8px;align-items:center;margin:0;font-weight:700}
+.impi header input{width:20px;height:20px;min-height:0;accent-color:var(--red)}
+.impg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:4px 16px;font-size:14px}
+.impg .lb{color:var(--mute);font-size:12px;display:block}
+.impi details{font-size:13px;color:var(--mute)}.impi details pre{white-space:pre-wrap;margin:6px 0 0;font-family:inherit}
+.okb{color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--paper);padding:12px 20px;border-radius:10px;font-weight:600;transition:transform .25s;z-index:99;max-width:90vw}
 #toast.on{transform:translateX(-50%)}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
@@ -184,10 +199,26 @@ tr.pend>td:first-child{box-shadow:inset 3px 0 0 var(--tbd)}
 
 <!-- NOVA SOLICITAÇÃO -->
 <section id="v-nova" hidden>
+  <div class="card imp" id="imp" hidden>
+    <div class="head"><div><h2>Colar do WhatsApp</h2><p>Cole as mensagens ou envie o print. O sistema preenche sozinho; confira antes de registrar.</p></div>
+      <button type="button" id="impFechar">Fechar</button></div>
+    <label for="impTxt">Mensagens</label>
+    <textarea id="impTxt" rows="6" spellcheck="false" placeholder="[12:58, 02/12/2026] Sgt Fulano: amanhã 10h - tp 15 - levar a banda ao Quartel do Comando - condutor cabo Silva"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button type="button" id="impColar">Colar</button>
+      <label class="btn" for="impImg" tabindex="0" role="button">Ler print</label><input type="file" id="impImg" accept="image/*" multiple hidden>
+      <div style="flex:0 1 190px"><label for="impRef">Data das mensagens sem data</label><input type="date" id="impRef"></div>
+      <div style="flex:0 1 190px"><label for="impSt">Situação ao registrar</label><select id="impSt"></select></div>
+    </div>
+    <div class="hint">Funciona com texto copiado do WhatsApp (uma ou várias mensagens) e com print da conversa. Também dá para colar a imagem direto no campo.</div>
+    <div id="impMsg"></div>
+    <div id="impLista"></div>
+    <div class="actions" id="impAcoes" hidden><button type="button" id="impLimpar">Limpar</button><button type="button" class="pri" id="impReg">Registrar selecionadas</button></div>
+  </div>
   <form class="card" id="fSol" novalidate>
     <div class="head">
       <div><h2 id="solTitle">Nova solicitação</h2><p>Campos com <span class="req">*</span> são obrigatórios.</p></div>
-      <span class="num" id="solNum"></span>
+      <div class="row"><button type="button" class="wa" id="bWa">Colar do WhatsApp</button><span class="num" id="solNum"></span></div>
     </div>
 
     <fieldset><legend><b>1</b>Solicitante</legend>
@@ -264,7 +295,7 @@ tr.pend>td:first-child{box-shadow:inset 3px 0 0 var(--tbd)}
 <!-- HISTÓRICO -->
 <section id="v-historico" hidden>
   <div class="head"><div><h2>Histórico de solicitações</h2><p id="histSub"></p></div>
-    <div class="row"><button type="button" id="bAtualizar">Atualizar</button><button type="button" id="bExport">Exportar CSV</button><button class="pri" type="button" id="bNova">+ Nova solicitação</button></div></div>
+    <div class="row"><button type="button" id="bAtualizar">Atualizar</button><button type="button" id="bExport">Exportar CSV</button><button type="button" class="wa" id="bWa2">Colar do WhatsApp</button><button class="pri" type="button" id="bNova">+ Nova solicitação</button></div></div>
   <div class="stats" id="stats"></div>
   <div class="card">
     <div class="filters">
@@ -312,6 +343,7 @@ tr.pend>td:first-child{box-shadow:inset 3px 0 0 var(--tbd)}
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="onibus-whatsapp.js"></script>
 <script>
 {
 const STATUS=['Pendente','Aprovada','Em andamento','Concluída','Cancelada'];
@@ -365,7 +397,7 @@ async function recarregar(){try{await withTimeout(loadAll(),30000)}catch(e){falh
 const hr=s=>s.saida?esc(s.saida)+(s.chegada?' – '+esc(s.chegada):''):'<span class="tbd">A definir</span>';
 const hlTxt=s=>s.hl?s.hl+(s.hlf?' às '+s.hlf:''):'';
 const hrTxt=s=>s.saida?s.saida+(s.chegada?' às '+s.chegada:''):'A definir';
-const logItem=a=>({q:agora(),a,u:me.email});
+const logItem=(a,k)=>k?{q:agora(),a,u:me.email,k}:{q:agora(),a,u:me.email};
 
 /* ---------- navegação ---------- */
 const VIEWS=['nova','historico','cadastros','acessos'];
@@ -435,23 +467,25 @@ function coletar(){
   return {id:editId,solicitante:$('#sSolic').value.trim(),setor:$('#sSetor').value.trim(),contato:$('#sContato').value.trim(),local:$('#sLocal').value.trim(),saidaDe:$('#sSaidaDe').value.trim(),finalidade:$('#sFinal').value.trim(),
     datas:[...datas].sort(),saida:$('#sSaida').value,chegada:$('#sCheg').value,hl:$('#sHL').value,hlf:$('#sHLF').value,viaturaId:vid,viatura:v?CADS.viaturas.lbl(v):'',condutorId:cid,condutor:c?c.nome:'',passageiros:getPax(),qtd:Math.min(999,+$('#sQtd').value||getPax().length),status:$('#sStatus').value||'Pendente',obs:$('#sObs').value.trim()}
 }
-function resetForm(){editId=null;datas=[];$('#fSol').reset();fillSelects();$('#sStatus').value='Pendente';Object.keys(AD).forEach(k=>setAD(k,false));setPax([]);$('#sQtd').value='';renderChips();$('#solTitle').textContent='Nova solicitação';$('#solNum').textContent='Nº previsto '+proxNum();$('#bSalvar').textContent='Registrar solicitação';$('#formErr').innerHTML='';$('#conflitos').innerHTML='';$('#capAlert').innerHTML=''}
+function resetForm(){editId=null;impAtual=null;datas=[];$('#fSol').reset();fillSelects();$('#sStatus').value='Pendente';Object.keys(AD).forEach(k=>setAD(k,false));setPax([]);$('#sQtd').value='';renderChips();$('#solTitle').textContent='Nova solicitação';$('#solNum').textContent='Nº previsto '+proxNum();$('#bSalvar').textContent='Registrar solicitação';$('#formErr').innerHTML='';$('#conflitos').innerHTML='';$('#capAlert').innerHTML=''}
 $('#bLimpar').onclick=()=>{resetForm();toast('Formulário limpo.')};
 function carregar(s,dup){
-  fillSelects();editId=dup?null:s.id;datas=dup?[]:[...s.datas];
+  const imp=dup==='imp';if(!imp)impAtual=null;
+  fillSelects();editId=dup?null:s.id;datas=dup&&!imp?[]:[...s.datas];
   const set=(k,v)=>$(k).value=v??'';
   set('#sSolic',s.solicitante);set('#sSetor',s.setor);set('#sContato',s.contato);set('#sLocal',s.local);set('#sSaidaDe',s.saidaDe);set('#sFinal',s.finalidade);
   set('#sSaida',s.saida);set('#sCheg',s.chegada);set('#sHL',s.hl);set('#sHLF',s.hlf);set('#sVtr',db.cad.viaturas.some(v=>v.id===s.viaturaId)?s.viaturaId:'');set('#sCond',db.cad.condutores.some(v=>v.id===s.condutorId)?s.condutorId:'');
-  set('#sStatus',dup?'Pendente':s.status);set('#sObs',s.obs);setPax(s.passageiros||[]);$('#sQtd').value=s.qtd||'';renderChips();
-  setAD('solic',!s.solicitante);setAD('local',!s.local);setAD('datas',!dup&&!s.datas.length);setAD('horario',!s.saida);setAD('vtr',!s.viatura);setAD('cond',!s.condutor);
-  $('#solTitle').textContent=dup?'Nova solicitação (cópia)':'Editar solicitação';$('#solNum').textContent=dup?'Nº previsto '+proxNum():'Nº '+s.numero;$('#bSalvar').textContent=dup?'Registrar solicitação':'Salvar alterações';
+  set('#sStatus',dup&&!imp?'Pendente':s.status);set('#sObs',s.obs);setPax(s.passageiros||[]);$('#sQtd').value=s.qtd||'';renderChips();
+  setAD('solic',!s.solicitante);setAD('local',!s.local);setAD('datas',(!dup||imp)&&!s.datas.length);setAD('horario',!s.saida);setAD('vtr',!s.viatura);setAD('cond',!s.condutor);
+  $('#solTitle').textContent=imp?'Nova solicitação (do WhatsApp)':dup?'Nova solicitação (cópia)':'Editar solicitação';$('#solNum').textContent=dup?'Nº previsto '+proxNum():'Nº '+s.numero;$('#bSalvar').textContent=dup?'Registrar solicitação':'Salvar alterações';
+  if(imp){$('#fSol').scrollIntoView({behavior:'smooth',block:'start'});return}
   if(location.hash==='#nova')window.scrollTo(0,0);else location.hash='nova';
 }
 async function autoCadastro(s){
   const novos=[];
   if(s.solicitante&&!db.cad.solicitantes.some(x=>(x.nome||'').toLowerCase()===s.solicitante.toLowerCase()))novos.push({tipo:'solicitantes',dados:{nome:s.solicitante,setor:s.setor,contato:s.contato}});
   const ls=new Set();for(const l of [s.local,s.saidaDe])if(l&&!ls.has(l.toLowerCase())&&!db.cad.locais.some(x=>(x.nome||'').toLowerCase()===l.toLowerCase())){ls.add(l.toLowerCase());novos.push({tipo:'locais',dados:{nome:l,endereco:''}})}
-  if(novos.length)await sb.from(T_CAD).insert(novos);
+  if(novos.length){const {error}=await sb.from(T_CAD).insert(novos);if(!error)for(const n of novos)db.cad[n.tipo].push({id:'novo',...n.dados})}
 }
 $('#fSol').addEventListener('submit',async e=>{e.preventDefault();
   const s=coletar(),err=[];
@@ -463,12 +497,108 @@ $('#fSol').addEventListener('submit',async e=>{e.preventDefault();
     const old=db.sol.find(x=>x.id===editId);let num;
     if(old){s.log=[...old.log,logItem('Editada'+(old.status!==s.status?' — situação: '+s.status:''))];
       const {error}=await withTimeout(sb.from(T_SOL).update(toRow(s)).eq('id',old.id));if(error)throw error;num=old.numero;toast('Solicitação Nº '+num+' atualizada.')}
-    else{s.log=[logItem('Registrada — situação: '+s.status)];
+    else{s.log=impAtual?[logItem('Importada do WhatsApp — situação: '+s.status,impAtual.chave)]:[logItem('Registrada — situação: '+s.status)];
       const {data,error}=await withTimeout(sb.from(T_SOL).insert(toRow(s)).select('numero').single());if(error)throw error;num=data.numero;toast('Solicitação Nº '+num+' registrada.')}
     await autoCadastro(s).catch(()=>{});
-    resetForm();await recarregar();location.hash='historico';
+    const vindo=impAtual;resetForm();await recarregar();
+    if(vindo&&impItens.some(i=>!i.feito&&i!==vindo.item)){vindo.item.feito=num;renderImp();$('#imp').scrollIntoView({behavior:'smooth'})}else{if(vindo)vindo.item.feito=num;location.hash='historico'}
   }catch(x){falha(x,'salvar a solicitação')}finally{b.disabled=false;b.textContent=txt}
 });
+
+/* ---------- colar do WhatsApp (texto ou print) ---------- */
+let impItens=[],impAtual=null,impTimer=null;
+const jaImportadas=()=>{const k=new Set();for(const s of db.sol)for(const l of s.log)if(l.k)k.add(l.k);return k};
+function abrirImp(){if(location.hash!=='#nova')location.hash='nova';$('#imp').hidden=false;
+  $('#impSt').innerHTML=STATUS.map(x=>`<option>${x}</option>`).join('');if(!$('#impRef').value)$('#impRef').value=hoje();
+  setTimeout(()=>{$('#imp').scrollIntoView({block:'start'});$('#impTxt').focus()},50)}
+$('#bWa').onclick=abrirImp;$('#bWa2').onclick=abrirImp;
+$('#impFechar').onclick=()=>{$('#imp').hidden=true};
+const impMsg=(t,err)=>{$('#impMsg').innerHTML=t?`<div class="${err?'alert err':'msg'}">${esc(t)}</div>`:''};
+function interpretar(){
+  const txt=$('#impTxt').value;
+  if(!txt.trim()){impItens=[];renderImp();impMsg('');return}
+  const ks=jaImportadas();
+  const novos=window.OnibusWhats.analisar(txt,{ref:$('#impRef').value||hoje(),cadastros:db.cad});
+  impItens=novos.map(it=>{const velho=impItens.find(i=>i.chave===it.chave);if(velho&&velho.feito)return velho;
+    const dup=ks.has(it.chave);return {...it,dup,sel:!dup}});
+  renderImp();
+  impMsg(impItens.length?`${impItens.length} solicitação(ões) encontrada(s). Confira e registre.`:'Não encontrei solicitações nesse texto.',!impItens.length);
+  // uma só: já preenche o formulário
+  if(impItens.length===1&&!impItens[0].dup&&!impItens[0].feito)conferir(0,true);
+}
+$('#impTxt').addEventListener('input',()=>{clearTimeout(impTimer);impTimer=setTimeout(interpretar,400)});
+$('#impRef').addEventListener('change',interpretar);
+$('#impColar').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return toast('A área de transferência está vazia.');
+  $('#impTxt').value=($('#impTxt').value.trim()?$('#impTxt').value.trim()+'\n':'')+t;interpretar()}catch(e){$('#impTxt').focus();toast('Toque e segure no campo e escolha "Colar".')}};
+$('#impLimpar').onclick=()=>{$('#impTxt').value='';impItens=[];renderImp();impMsg('')};
+const campo=(rot,v,ad)=>`<div><span class="lb">${rot}</span>${v?esc(v):(ad?AD_TAG:'—')}</div>`;
+function renderImp(){
+  $('#impAcoes').hidden=!impItens.length;
+  const n=impItens.filter(i=>i.sel&&!i.feito).length;$('#impReg').textContent=n?`Registrar selecionadas (${n})`:'Registrar selecionadas';$('#impReg').disabled=!n;
+  $('#impLista').innerHTML=impItens.length?`<div class="impl">${impItens.map((it,i)=>{
+    const d=it.datas.length?it.datas.map(br).join(', '):'';const h=it.saida?it.saida+(it.chegada?' – '+it.chegada:''):'';
+    const v=it.viatura?(it.viatura+(it.viaturaId?'':' (novo cadastro)')):'';const c=it.condutor?(it.condutor+(it.condutorId?'':' (novo cadastro)')):'';
+    return `<div class="impi${it.feito?' feito':''}"><header><label><input type="checkbox" data-sel="${i}"${it.sel&&!it.feito?' checked':''}${it.feito?' disabled':''}> ${i+1}. ${d?esc(d):'Data '+AD_TAG} · ${h?esc(h):'Horário '+AD_TAG}</label>
+      <div class="row">${it.feito?`<span class="okb">Registrada Nº ${esc(it.feito)}</span>`:`${it.dup?'<span class="tbd">Já registrada antes</span>':''}<button type="button" class="sm" data-conf="${i}">Conferir no formulário</button><button type="button" class="sm del" data-rem="${i}" aria-label="Remover da lista">✕</button>`}</div></header>
+      <div class="impg">${campo('Solicitante',it.solicitante,1)}${campo('Local / destino',it.local,1)}${campo('Finalidade',it.finalidade)}${campo('Viatura',v,1)}${campo('Condutor',c,1)}</div>
+      <details><summary>Mensagem original</summary><pre>${esc(it.origem)}</pre></details></div>`}).join('')}</div>`:'';
+}
+$('#impLista').addEventListener('change',e=>{const i=e.target.dataset.sel;if(i!==undefined){impItens[i].sel=e.target.checked;renderImp()}});
+$('#impLista').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rem!==undefined){impItens.splice(+b.dataset.rem,1);renderImp()}
+  if(b.dataset.conf!==undefined)conferir(+b.dataset.conf)});
+// cria viaturas e condutores que ainda não existem no cadastro (mesmo nome escrito igual = um só)
+async function garantirCadastros(itens){
+  const nv=new Map(),nc=new Map();
+  for(const it of itens){if(it.viatura&&!it.viaturaId&&!db.cad.viaturas.some(v=>compacto(v.prefixo)===compacto(it.viatura)))nv.set(compacto(it.viatura),{tipo:'viaturas',dados:{prefixo:it.viatura,placa:'',modelo:'',capacidade:''}});
+    if(it.condutor&&!it.condutorId&&!db.cad.condutores.some(c=>compacto(c.nome)===compacto(it.condutor)))nc.set(compacto(it.condutor),{tipo:'condutores',dados:{nome:it.condutor,matricula:'',cnh:'',contato:''}})}
+  const novos=[...nv.values(),...nc.values()];
+  if(novos.length){const {error}=await sb.from(T_CAD).insert(novos);if(error)throw error;await loadAll()}
+  for(const it of itens){
+    if(it.viatura&&!it.viaturaId){const v=db.cad.viaturas.find(v=>compacto(v.prefixo)===compacto(it.viatura));if(v){it.viaturaId=v.id;it.viatura=v.prefixo}}
+    if(it.condutor&&!it.condutorId){const c=db.cad.condutores.find(c=>compacto(c.nome)===compacto(it.condutor));if(c){it.condutorId=c.id;it.condutor=c.nome}}}
+  return novos.length;
+}
+const compacto=v=>String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function itemParaSol(it,st){const v=db.cad.viaturas.find(x=>x.id===it.viaturaId);
+  return {solicitante:it.solicitante||'',setor:'',contato:'',local:it.local||'',saidaDe:'',finalidade:it.finalidade||'',hl:'',hlf:'',datas:it.datas,saida:it.saida||'',chegada:it.chegada||'',
+    viaturaId:it.viaturaId||'',viatura:v?CADS.viaturas.lbl(v):(it.viatura||''),condutorId:it.condutorId||'',condutor:it.condutor||'',passageiros:[],qtd:0,status:st,obs:'Importada do WhatsApp:\n'+it.origem}}
+async function conferir(i,auto){const it=impItens[i];
+  try{await garantirCadastros([it])}catch(x){return falha(x,'criar o cadastro da viatura/condutor')}
+  fillSelects();carregar(itemParaSol(it,$('#impSt').value||'Pendente'),'imp');impAtual={chave:it.chave,item:it};
+  if(auto)toast('Formulário preenchido pela mensagem. Confira e registre.')}
+$('#impReg').onclick=async()=>{
+  const sel=impItens.filter(i=>i.sel&&!i.feito);if(!sel.length)return;
+  const b=$('#impReg');b.disabled=true;b.textContent='Registrando…';
+  try{
+    const criados=await garantirCadastros(sel);const st=$('#impSt').value||'Pendente';
+    const sols=sel.map(it=>{const s=itemParaSol(it,st);s.log=[logItem('Importada do WhatsApp — situação: '+st,it.chave)];return s});
+    const {data,error}=await withTimeout(sb.from(T_SOL).insert(sols.map(toRow)).select('numero'),30000);if(error)throw error;
+    data.forEach((d,k)=>{if(sel[k])sel[k].feito=d.numero});
+    for(const s of sols)await autoCadastro(s).catch(()=>{});
+    await recarregar();renderImp();
+    impMsg(`${data.length} solicitação(ões) registrada(s)${criados?` e ${criados} cadastro(s) novo(s) de viatura/condutor`:''}. Veja no Histórico.`);
+  }catch(x){falha(x,'registrar as solicitações')}finally{renderImp()}
+};
+// print: lê o texto da imagem no próprio navegador (Tesseract.js, carregado só quando usado)
+let ocrWorker=null;
+function carregarScript(src){return new Promise((ok,erro)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>erro(new Error('script'));document.head.appendChild(s)})}
+async function lerImagens(files){
+  files=[...files].filter(f=>/^image\//.test(f.type));if(!files.length)return;
+  impMsg('Lendo o print… na primeira vez pode levar até 1 minuto.');
+  try{
+    if(!window.Tesseract)await carregarScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+    if(!ocrWorker)ocrWorker=await window.Tesseract.createWorker('por');
+    let txt='';for(const f of files){const {data}=await ocrWorker.recognize(f);txt+=(txt?'\n\n':'')+data.text}
+    $('#impTxt').value=($('#impTxt').value.trim()?$('#impTxt').value.trim()+'\n\n':'')+txt.trim();interpretar();
+    if(impItens.length)impMsg(`${impItens.length} solicitação(ões) lida(s) do print. Leitura de imagem pode errar: confira com atenção.`);
+  }catch(e){impMsg('Não consegui ler a imagem. Verifique a internet ou copie o texto da conversa.',true)}
+}
+$('#impImg').addEventListener('change',e=>{lerImagens(e.target.files);e.target.value=''});
+document.querySelector('label[for=impImg]').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#impImg').click()}});
+$('#impTxt').addEventListener('paste',e=>{const fs=[...(e.clipboardData&&e.clipboardData.files||[])];if(fs.some(f=>/^image\//.test(f.type))){e.preventDefault();lerImagens(fs)}});
+$('#imp').addEventListener('dragover',e=>e.preventDefault());
+$('#imp').addEventListener('drop',e=>{const fs=e.dataTransfer&&e.dataTransfer.files;if(fs&&fs.length){e.preventDefault();lerImagens(fs)}});
 
 /* ---------- histórico ---------- */
 function fmtDatas(d){if(!d.length)return AD_TAG;if(d.length===1)return br(d[0]);

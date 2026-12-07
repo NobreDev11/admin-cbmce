@@ -111,3 +111,12 @@ copiar resumo, CSV), **Cadastros** (solicitantes, viaturas, condutores, locais) 
   Número automático `AAAA/NNNN` gerado no banco. Alertas de choque de agenda (mesma viatura/condutor), lotação e horário.
 - **Uma vez:** Supabase do Checklist → SQL Editor → colar `supabase/onibus.sql` → Run. Pode rodar de novo.
 - Na página dos usuários (id `onibus`) começa **oculto**; ative no botão do cartão do portal quando quiser divulgar o link.
+- **Colar do WhatsApp** (botão verde em Nova solicitação e no Histórico): cola o texto copiado do WhatsApp
+  (uma ou várias mensagens, formato `[hh:mm, dd/mm/aaaa] Nome: texto` ou exportação do Android) ou envia o **print**
+  (lido no próprio navegador com Tesseract.js, carregado do jsDelivr só quando usado). `onibus-whatsapp.js` interpreta
+  datas (dia 05, 02.12, amanhã, ontem, sábado, dias 10 a 12), horários (10:00, 10h, 07 da manhã, 16 horas, "até as"),
+  viatura (TP 15, vtr tp 16…), condutor (condutor/cabo/sd X), solicitante (posto + nome ou quem mandou), local e
+  finalidade, e "a definir". Mensagem sem data completa a anterior; mensagem só com data ("dia 01") corrige a anterior.
+  Uma mensagem só → preenche o formulário direto; várias → lista para conferir e "Registrar selecionadas".
+  Viatura/condutor que não existem viram cadastro novo. Cada importada guarda a mensagem original nas observações e uma
+  chave no histórico (`log[].k`) para avisar "Já registrada antes" se colar de novo. Sem SQL novo.
