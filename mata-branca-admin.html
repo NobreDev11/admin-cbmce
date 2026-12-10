@@ -383,7 +383,7 @@
     });
     $("csvBtn").onclick = () => {
       const a = filteredVist();
-      const cell = (x) => { const s = String(x ?? ""); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const cell = (x) => { let s = String(x ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
       const qs = [...new Set(a.flatMap((v) => Object.keys(v.respostas || {})))];
       const head = ["Data", "VTR", ...qs, "Conformes", "Alterações", "Sem resposta", "Itens com alteração", "Observações", "Registrado em"];
       const lines = a.map((v) => [br(v.data), v.vtr, ...qs.map((q) => (v.respostas || {})[q] || ""), v.conformes, v.alteracoes, v.sem_resposta,

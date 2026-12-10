@@ -2,13 +2,46 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "redirects": [
-    { "source": "/admin/login", "destination": "/", "permanent": false },
-    { "source": "/checklist", "destination": "/admin", "permanent": false },
-    { "source": "/escala", "destination": "/escala/", "permanent": false }
+    {
+      "source": "/admin/login",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/checklist",
+      "destination": "/admin",
+      "permanent": false
+    },
+    {
+      "source": "/escala",
+      "destination": "/escala/",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/escala/", "destination": "https://escala-cbmce.vercel.app/" },
-    { "source": "/escala/:path*", "destination": "https://escala-cbmce.vercel.app/:path*" },
-    { "source": "/:path*", "destination": "https://vistoria-whatsapp.vercel.app/:path*" }
+    {
+      "source": "/escala/",
+      "destination": "https://escala-cbmce.vercel.app/"
+    },
+    {
+      "source": "/escala/:path*",
+      "destination": "https://escala-cbmce.vercel.app/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "https://vistoria-whatsapp.vercel.app/:path*"
+    }
+  ],
+  "headers": [
+    { "source": "/", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/index", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/usuarios", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/onibus", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/onibus-solicitar", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/onibus-vagas", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/mata-branca", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/mata-branca-admin", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/sisvtr", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] },
+    { "source": "/api/:path*", "headers": [{"key": "X-Frame-Options", "value": "DENY"}, {"key": "Content-Security-Policy", "value": "frame-ancestors 'none'"}, {"key": "X-Content-Type-Options", "value": "nosniff"}, {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}] }
   ]
 }

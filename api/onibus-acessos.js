@@ -147,7 +147,16 @@ async function remove(body) {
     if (!d.ok) return { ok: false, message: errMsg(d.data, "Não foi possível remover.") };
     return { ok: true, message: "Removido da lista de operadores (continua administrador)." };
   }
-  // Operador comum: apaga a conta (a linha de onibus_operadores sai junto, ON DELETE CASCADE).
+  // Conta com e-mail de verdade (pode ser usada no Checklist e em outros painéis): só tira do Ônibus.
+  const u = await call(`/auth/v1/admin/users/${userId}`);
+  const email = String((u.ok && u.data && u.data.email) || "").toLowerCase();
+  if (!email.endsWith("@" + DOMINIO)) {
+    const d = await call(`/rest/v1/onibus_operadores?user_id=eq.${userId}`, { method: "DELETE" });
+    if (!d.ok) return { ok: false, message: errMsg(d.data, "Não foi possível remover.") };
+    return { ok: true, message: "Removido do Ônibus. A conta continua existindo para os outros sistemas." };
+  }
+  // Operador criado só para o Ônibus (usuario@onibus.cbmce.local): apaga a conta
+  // (a linha de onibus_operadores sai junto, ON DELETE CASCADE).
   const del = await call(`/auth/v1/admin/users/${userId}`, { method: "DELETE" });
   if (!del.ok) return { ok: false, message: errMsg(del.data, "Não foi possível remover.") };
   return { ok: true, message: "Operador removido. A conta foi apagada." };
