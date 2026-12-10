@@ -267,10 +267,16 @@ $('#bCand').onclick=()=>{const c=dados.condutores.find(x=>x.id===quem());if(!c)r
   $('#cVolta').onclick=()=>dlg.close();
   $('#cOk').onclick=async()=>{const b=$('#cOk');b.disabled=true;b.textContent='Enviando…';
     try{const {data,error}=await withTimeout(sb.rpc('onibus_candidatar',{p_token:token,p_condutor:c.id,p_ids:l.map(v=>v.id)}));if(error)throw error;
-      dlg.close();sel.clear();await carregar();await minhas();render();
-      const n=+data||0;$('#okBox').hidden=false;$('#okBox').innerHTML=`<div class="head" style="margin:0"><div><h2>${n?`Candidatura enviada (${n} vaga${n>1?'s':''})`:'Nenhuma vaga nova'}</h2><p>${n?'O gestor vai escolher o condutor de cada missão. Veja o resultado em "Suas candidaturas", logo abaixo.':'Essas vagas já tinham sua candidatura ou já foram preenchidas.'}</p></div></div>`;
+      const n=+data||0;sel.clear();
+      try{await carregar();await minhas()}catch(e){}render();
+      abrir(n?'Candidatura confirmada':'Nenhuma vaga nova',n?`<div class="alert" style="margin:0 0 12px;background:var(--ok-soft);border-color:var(--ok);color:var(--ok)"><b>✓ ${esc(c.nome)}, sua candidatura foi registrada${n>1?` em ${n} vagas`:''}.</b></div><p style="margin:0">O gestor do transporte já vê seu nome nessas missões e vai escolher o condutor de cada uma. Acompanhe o resultado em "Suas candidaturas", nesta mesma página.</p>`
+        :'<p style="margin:0">Essas vagas já tinham sua candidatura ou acabaram de ser preenchidas. Veja "Suas candidaturas".</p>','<button type="button" class="pri" id="cFim">Entendi</button>');
+      $('#cFim').onclick=()=>{dlg.close();($('#minhas').hidden?$('#okBox'):$('#minhas')).scrollIntoView({behavior:'smooth',block:'start'})};
+      toast(n?'Candidatura confirmada.':'Nenhuma vaga nova.');
+      $('#okBox').hidden=false;$('#okBox').innerHTML=`<div class="head" style="margin:0"><div><h2>${n?`Candidatura enviada (${n} vaga${n>1?'s':''})`:'Nenhuma vaga nova'}</h2><p>${n?'O gestor vai escolher o condutor de cada missão. Veja o resultado em "Suas candidaturas", logo abaixo.':'Essas vagas já tinham sua candidatura ou já foram preenchidas.'}</p></div></div>`;
       $('#okBox').scrollIntoView({behavior:'smooth',block:'start'});
-    }catch(x){b.disabled=false;b.textContent='Confirmar candidatura';toast(erroTxt(String(x&&x.message||'')))}};
+    }catch(x){const m=String(x&&(x.message||x.code)||'');b.disabled=false;b.textContent='Confirmar candidatura';
+      $('#dlgB').insertAdjacentHTML('afterbegin',`<div class="alert err" style="margin:0 0 12px"><b>A candidatura não foi enviada.</b> ${esc(erroTxt(m))}${m&&!/link_invalido|condutor/.test(m)?`<div class="hint">Detalhe para o gestor: ${esc(m.slice(0,200))}</div>`:''}</div>`);toast('A candidatura não foi enviada.')}};
 };
 
 async function minhas(){const c=quem();if(!c){minhasL=[];$('#minhas').hidden=true;return}
