@@ -461,7 +461,7 @@ async function loadAll(){
   for(const r of c.data)if(cad[r.tipo])cad[r.tipo].push({...(r.dados||{}),id:r.id});
   for(const k in cad){const f=CADS[k].f[0][0];cad[k].sort((a,b)=>String(a[f]||'').localeCompare(String(b[f]||''),'pt-BR'))}
   const k=await sb.from('onibus_candidaturas').select('*').order('created_at');
-  db={cad,sol:sol.map(fromRow),cand:k.error?[]:(k.data||[]),candErr:!!k.error};
+  db={cad,sol:sol.map(fromRow),cand:k.error?[]:(k.data||[]),candErr:k.error?String(k.error.message||k.error.code||'erro'):''};
 }
 async function recarregar(){try{await withTimeout(loadAll(),30000)}catch(e){falha(e,'atualizar os dados');return false}
   const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')ccAba(ccSub);if(v==='nova')fillSelects();ccConta();return true}
@@ -731,7 +731,7 @@ function renderConf(){
     const a=db.cad[k].filter(x=>ids.includes(x.id)),b=db.cad[k].filter(x=>!ids.includes(x.id));
     return `<option value="">Escolha…</option><optgroup label="Candidatos">${a.map(o).join('')}</optgroup><optgroup label="Outros condutores">${b.map(o).join('')}</optgroup>`};
   const cands=s=>{const l=candDe(s.id);if(!l.length||s.condutor)return '';return `<div class="cands"><span class="k">Candidatos (${l.length}):</span>${l.map(k=>`<button type="button" data-cand="${esc(k.condutor_id)}" title="Candidatou-se em ${esc(fmtTs(k.created_at))}">${esc(k.condutor||'?')}</button>`).join('')}</div>`};
-  $('#ccList').innerHTML=(!db.cad.viaturas.length||!db.cad.condutores.length?'<div class="alert warn" style="margin:0 0 12px">Cadastre viaturas e condutores na aba Cadastros para preencher aqui.</div>':'')+(l.length?`<div class="ccl">${l.map(s=>`<div class="cci" data-id="${esc(s.id)}">
+  $('#ccList').innerHTML=(db.candErr?`<div class="alert err" style="margin:0 0 12px"><b>As candidaturas não carregaram.</b> ${/onibus_candidaturas|does not exist|schema cache/i.test(db.candErr)?'Falta rodar o <b>supabase/onibus-vagas.sql</b> no SQL Editor do Supabase.':'Erro: '+esc(db.candErr)}</div>`:'')+(!db.cad.viaturas.length||!db.cad.condutores.length?'<div class="alert warn" style="margin:0 0 12px">Cadastre viaturas e condutores na aba Cadastros para preencher aqui.</div>':'')+(l.length?`<div class="ccl">${l.map(s=>`<div class="cci" data-id="${esc(s.id)}">
     <div class="cct"><b>Nº ${esc(s.numero)}</b>${s.link?'<span class="sub">Pelo link</span>':''}<span class="st ${stc(s.status)}">${esc(s.status)}</span></div>
     <div class="inf"><div><span class="k">Data(s)</span>${fmtDatas(s.datas)}</div><div><span class="k">Horário</span>${hr(s)}${s.hl?`<span class="sub">No local ${esc(hlTxt(s))}</span>`:''}</div>
       <div><span class="k">Solicitante</span>${ou(s.solicitante)}${s.setor?`<span class="sub">${esc(s.setor)}</span>`:''}</div><div><span class="k">Local</span>${ou(s.local)}${s.saidaDe?`<span class="sub">Saída de ${esc(s.saidaDe)}</span>`:''}</div><div><span class="k">Passageiros</span>${s.qtd||0}</div></div>
@@ -739,7 +739,7 @@ function renderConf(){
       <div class="bts"><button type="button" data-a="ver">Ver</button><button type="button" class="pri" data-a="ok">Confirmar</button></div></div>
     <div class="ccw"></div></div>`).join('')}</div>`
     :`<p class="empty">${todas.length?'Nenhuma pendência com esses filtros.':'Tudo certo: todas as solicitações já têm viatura e condutor.'}</p>`);
-  document.querySelectorAll('#ccList .cci').forEach(ccAviso)}
+  ccMexido=false;document.querySelectorAll('#ccList .cci').forEach(ccAviso)}
 function ccMarca(box){const c=box.querySelector('[data-k=c]').value;box.querySelectorAll('[data-cand]').forEach(b=>b.classList.toggle('on',b.dataset.cand===c))}
 function ccCand(box){const s=db.sol.find(x=>x.id===box.dataset.id);if(!s)return null;const vid=box.querySelector('[data-k=v]').value,cid=box.querySelector('[data-k=c]').value;
   const v=db.cad.viaturas.find(x=>x.id===vid),c=db.cad.condutores.find(x=>x.id===cid);
@@ -748,8 +748,16 @@ function ccAviso(box){const r=ccCand(box);if(!r)return;ccMarca(box);const c=conf
   box.querySelector('.ccw').innerHTML=c.length?`<div class="alert warn"><b>Choque de agenda:</b> ${c.map(o=>{const v=r.n.viaturaId&&o.viaturaId===r.n.viaturaId,k=r.n.condutorId&&o.condutorId===r.n.condutorId;return `Nº ${esc(o.numero)} (${o.datas.filter(d=>r.n.datas.includes(d)).map(br).join(', ')}) já usa ${v?'esta viatura':''}${v&&k?' e ':''}${k?'este condutor':''}.`}).join(' ')}</div>`:''}
 ['#ccQ','#ccF'].forEach(x=>$(x).addEventListener('input',renderConf));
 $('#ccAtualizar').onclick=async()=>{if(await recarregar())toast('Lista atualizada.')};
-$('#ccList').addEventListener('change',e=>{const box=e.target.closest('.cci');if(box&&e.target.matches('select'))ccAviso(box)});
-$('#ccList').addEventListener('click',async e=>{const cb=e.target.closest('button[data-cand]');if(cb){const box=cb.closest('.cci'),sc=box.querySelector('[data-k=c]');if(!db.cad.condutores.some(x=>x.id===cb.dataset.cand))return toast('Esse condutor não está mais no cadastro.');sc.value=cb.dataset.cand;ccAviso(box);return}
+// Atualiza sozinho a cada 30 s (e ao voltar para a aba do navegador) enquanto a Confirmação está aberta,
+// sem atrapalhar quem está escolhendo: pula se algum campo da lista foi mexido e ainda não confirmado.
+let ccMexido=false,ccRodando=false;
+async function ccAuto(){if(ccRodando||!ready||location.hash!=='#confirmar'||document.hidden||ccMexido||document.querySelector('dialog[open]'))return;
+  if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#ccList,#ccVagasBox,.filters'))return;
+  ccRodando=true;const antes=(db.cand||[]).length;try{await withTimeout(loadAll(),20000)}catch(e){ccRodando=false;return}ccRodando=false;
+  if(location.hash!=='#confirmar'||ccMexido)return;ccAba(ccSub);ccConta();const n=(db.cand||[]).length-antes;if(n>0)toast(n===1?'Nova candidatura recebida.':n+' novas candidaturas recebidas.')}
+setInterval(ccAuto,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ccAuto()});
+$('#ccList').addEventListener('change',e=>{const box=e.target.closest('.cci');if(box&&e.target.matches('select')){ccMexido=true;ccAviso(box)}});
+$('#ccList').addEventListener('click',async e=>{const cb=e.target.closest('button[data-cand]');if(cb){const box=cb.closest('.cci'),sc=box.querySelector('[data-k=c]');if(!db.cad.condutores.some(x=>x.id===cb.dataset.cand))return toast('Esse condutor não está mais no cadastro.');sc.value=cb.dataset.cand;ccMexido=true;ccAviso(box);return}
   const b=e.target.closest('button[data-a]');if(!b)return;const box=b.closest('.cci'),r=ccCand(box);if(!r)return;
   if(b.dataset.a==='ver')return ficha(r.s);
   const {s,n}=r;if(!n.viaturaId&&!n.condutorId)return toast('Escolha a viatura e/ou o condutor.');
@@ -766,7 +774,7 @@ $('#ccList').addEventListener('click',async e=>{const cb=e.target.closest('butto
 /* ---------- Vagas para condutores (link) ---------- */
 const urlVagas=t=>location.origin+'/onibus-vagas?t='+encodeURIComponent(t);
 function renderVagas(){const h=hoje(),l=vgAbertas().sort((a,b)=>(a.datas.find(d=>d>=h)||'').localeCompare(b.datas.find(d=>d>=h)||'')||(a.saida||'').localeCompare(b.saida||''));
-  $('#tVagas tbody').innerHTML=db.candErr?`<tr><td colspan="7" class="empty">Falta rodar o <b>supabase/onibus-vagas.sql</b> no SQL Editor para ver as candidaturas.</td></tr>`
+  $('#tVagas tbody').innerHTML=db.candErr?`<tr><td colspan="7" class="empty">As candidaturas não carregaram. ${/onibus_candidaturas|does not exist|schema cache/i.test(db.candErr)?'Falta rodar o <b>supabase/onibus-vagas.sql</b> no SQL Editor.':'Erro: '+esc(db.candErr)}</td></tr>`
    :l.length?l.map(s=>{const c=candDe(s.id);return `<tr><td class="n">${esc(s.numero)}</td><td class="nw">${fmtDatas(s.datas.filter(d=>d>=h))}</td><td class="nw">${hr(s)}</td><td>${ou(s.local)}</td><td>${ou(s.viatura)}</td>
      <td>${c.length?c.map(k=>esc(k.condutor)).join(', '):'<span class="sub" style="display:inline">Ninguém ainda</span>'}</td><td class="nw">${c.length?`<button type="button" class="sm" data-ir="${esc(s.id)}">Escolher</button>`:''}</td></tr>`}).join('')
    :`<tr><td colspan="7" class="empty">Nenhuma missão em aberto: todas as de hoje em diante já têm condutor.</td></tr>`;
