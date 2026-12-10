@@ -157,6 +157,10 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
 .impi details{font-size:13px;color:var(--mute)}.impi details pre{white-space:pre-wrap;margin:6px 0 0;font-family:inherit}
 .okb{color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
 .nbadge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#fff;color:var(--red);font-size:12px;font-weight:800;line-height:20px;text-align:center;margin-left:4px}nav a[aria-current=page] .nbadge{background:var(--red);color:#fff}
+.seg{display:inline-flex;gap:4px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-bottom:18px;max-width:100%;overflow-x:auto}
+.seg button{border:0;min-height:40px;background:transparent}.seg button[aria-selected=true]{background:var(--red);color:#fff}.seg button[aria-selected=true]:hover{color:#fff}.seg button[aria-selected=true] .nbadge{background:#fff;color:var(--red)}.seg .nbadge{background:var(--red);color:#fff}
+.cands{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 12px;font-size:14px}.cands .k{color:var(--mute);font-size:12px;margin-right:2px}
+.cands button{min-height:32px;padding:3px 12px;border-radius:999px;font-size:13px;border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}.cands button:hover{border-color:var(--ok)!important;color:var(--ok)!important}.cands button.on{background:var(--ok);color:#fff!important}
 .ccl{display:grid;gap:12px}.cci{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--soft)}
 .cci .cct{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:10px}.cci .cct b{font-size:16px}.cci .cct .sub{display:inline}
 .cci .inf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;font-size:14px;margin-bottom:12px}.cci .inf span.k{display:block;color:var(--mute);font-size:12px}
@@ -338,6 +342,8 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
 <section id="v-confirmar" hidden>
   <div class="head"><div><h2>Confirmação de Condutores</h2><p id="ccSub">Solicitações que ainda estão sem viatura ou sem condutor.</p></div>
     <div class="row"><button type="button" id="ccAtualizar">Atualizar</button></div></div>
+  <div class="seg" role="tablist" aria-label="Confirmação de Condutores"><button type="button" role="tab" data-sub="pend" aria-selected="true">Pendências</button><button type="button" role="tab" data-sub="vagas" aria-selected="false">Vagas para condutores <span class="nbadge" id="vgBadge" hidden></span></button></div>
+  <div id="ccPendBox">
   <div class="stats" id="ccStats"></div>
   <div class="card">
     <div class="filters">
@@ -345,7 +351,20 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
       <div><label for="ccF">Mostrar</label><select id="ccF"><option value="">Todas as pendências</option><option value="prox">Só de hoje em diante</option><option value="link">Só as que vieram pelo link</option></select></div>
     </div>
     <div id="ccList"></div>
-    <p class="hint" style="margin-top:12px">Escolha a viatura e o condutor e toque em Confirmar. Se a solicitação estiver Pendente e ficar com os dois, ela passa para Aprovada. Canceladas e concluídas não aparecem aqui.</p>
+    <p class="hint" style="margin-top:12px">Escolha a viatura e o condutor e toque em Confirmar. Quem se candidatou pelo link de vagas aparece em "Candidatos": toque no nome para escolher. Se a solicitação estiver Pendente e ficar com os dois, ela passa para Aprovada. Canceladas e concluídas não aparecem aqui.</p>
+  </div>
+  </div>
+  <div id="ccVagasBox" hidden>
+    <div class="card">
+      <h3 style="font-size:18px;margin-bottom:6px">Link para os condutores</h3>
+      <p class="sub" style="margin:0 0 12px;font-size:14px">Quem abrir este link vê só as missões em aberto (sem condutor, de hoje em diante), sem contato nem passageiros. O condutor escolhe o próprio nome, marca uma ou várias vagas e confirma. As candidaturas aparecem em Pendências, para você escolher.</p>
+      <div id="vgLink"><p class="sub">Carregando…</p></div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <h3 style="font-size:18px;margin-bottom:6px">Vagas em aberto</h3>
+      <p class="sub" style="margin:0 0 12px;font-size:14px">É o que os condutores veem agora pelo link, com quem já se candidatou.</p>
+      <div class="scroll"><table class="stack" id="tVagas"><thead><tr><th>Nº</th><th>Data(s)</th><th>Saída</th><th>Destino</th><th>Viatura</th><th>Candidatos</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
   </div>
 </section>
 
@@ -420,7 +439,7 @@ const cfg=window.ADMIN_CONFIG||{};
 const DOMINIO='onibus.cbmce.local';
 const paraEmail=u=>{u=u.trim().toLowerCase();return u.includes('@')?u:u+'@'+DOMINIO};
 const nomeUsuario=e=>String(e||'').toLowerCase().endsWith('@'+DOMINIO)?e.slice(0,-DOMINIO.length-1):(e||'');
-let sb=null,me={email:'',admin:false},db={cad:{solicitantes:[],viaturas:[],condutores:[],locais:[]},sol:[]},ready=false;
+let sb=null,me={email:'',admin:false},db={cad:{solicitantes:[],viaturas:[],condutores:[],locais:[]},sol:[],cand:[]},ready=false;
 
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3000)}
 function falha(error,acao){const m=String(error&&error.message||'');
@@ -441,10 +460,11 @@ async function loadAll(){
   const cad={solicitantes:[],viaturas:[],condutores:[],locais:[]};
   for(const r of c.data)if(cad[r.tipo])cad[r.tipo].push({...(r.dados||{}),id:r.id});
   for(const k in cad){const f=CADS[k].f[0][0];cad[k].sort((a,b)=>String(a[f]||'').localeCompare(String(b[f]||''),'pt-BR'))}
-  db={cad,sol:sol.map(fromRow)};
+  const k=await sb.from('onibus_candidaturas').select('*').order('created_at');
+  db={cad,sol:sol.map(fromRow),cand:k.error?[]:(k.data||[]),candErr:!!k.error};
 }
 async function recarregar(){try{await withTimeout(loadAll(),30000)}catch(e){falha(e,'atualizar os dados');return false}
-  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')renderConf();if(v==='nova')fillSelects();ccConta();return true}
+  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')ccAba(ccSub);if(v==='nova')fillSelects();ccConta();return true}
 const hr=s=>s.saida?esc(s.saida)+(s.chegada?' – '+esc(s.chegada):''):'<span class="tbd">A definir</span>';
 const hlTxt=s=>s.hl?s.hl+(s.hlf?' às '+s.hlf:''):'';
 const hrTxt=s=>s.saida?s.saida+(s.chegada?' às '+s.chegada:''):'A definir';
@@ -457,7 +477,7 @@ function route(){if(!ready)return;
   $('#gate').hidden=true;
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');try{a.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}else a.removeAttribute('aria-current')});
-  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')renderConf();if(v==='acessos')loadOps();ccConta();
+  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')ccAba(ccSub);if(v==='acessos')loadOps();ccConta();
   if(v==='nova'){fillSelects();if(!editId&&!$('#solNum').textContent)resetForm()}
   window.scrollTo(0,0)}
 addEventListener('hashchange',route);
@@ -693,33 +713,44 @@ $('#tHist').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 /* ---------- Confirmação de Condutores ---------- */
 const ccPend=()=>db.sol.filter(s=>s.status!=='Cancelada'&&s.status!=='Concluída'&&(!s.viatura||!s.condutor));
 const ccId=(k,id,nome)=>{if(id&&db.cad[k].some(x=>x.id===id))return id;const n=compacto(nome||'');if(!n)return '';const f=db.cad[k].find(x=>compacto(k==='viaturas'?x.prefixo:x.nome)===n||compacto(CADS[k].lbl(x))===n);return f?f.id:''};
-function ccConta(){const n=ccPend().length,b=$('#ccBadge');if(!b)return;b.textContent=n;b.hidden=!n}
+function ccConta(){const n=ccPend().length,b=$('#ccBadge');if(!b)return;b.textContent=n;b.hidden=!n;const v=vgAbertas().length,g=$('#vgBadge');if(g){g.textContent=v;g.hidden=!v}}
+const candDe=id=>(db.cand||[]).filter(k=>k.solicitacao_id===id);
+const vgAbertas=()=>{const h=hoje();return db.sol.filter(s=>['Pendente','Aprovada','Em andamento'].includes(s.status)&&!s.condutorId&&!s.condutor&&s.datas.some(d=>d>=h))};
+let ccSub='pend';
+function ccAba(v){ccSub=v;document.querySelectorAll('.seg [data-sub]').forEach(b=>b.setAttribute('aria-selected',b.dataset.sub===v?'true':'false'));$('#ccPendBox').hidden=v!=='pend';$('#ccVagasBox').hidden=v!=='vagas';if(v==='vagas')renderVagas();else renderConf()}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-sub]');if(b)ccAba(b.dataset.sub)});
 function renderConf(){
   const h=hoje(),todas=ccPend(),q=$('#ccQ').value.trim().toLowerCase(),f=$('#ccF').value;
   const prox=s=>s.datas.filter(d=>d>=h)[0]||s.datas[s.datas.length-1]||'9999';
   const l=todas.filter(s=>(f!=='prox'||!s.datas.length||s.datas.some(d=>d>=h))&&(f!=='link'||s.link)&&(!q||[s.numero,s.solicitante,s.setor,s.local,s.saidaDe,s.finalidade].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>{const pa=!a.datas.length||a.datas.some(d=>d>=h),pb=!b.datas.length||b.datas.some(d=>d>=h);return pa!==pb?(pa?-1:1):prox(a).localeCompare(prox(b))||(a.saida||'').localeCompare(b.saida||'')});
   ccConta();
-  $('#ccStats').innerHTML=[[todas.length,'Pendências'],[todas.filter(s=>!s.condutor).length,'Sem condutor'],[todas.filter(s=>!s.viatura).length,'Sem viatura'],[todas.filter(s=>s.datas.includes(h)).length,'Para hoje']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
-  const opt=(k,sel)=>`<option value="">Escolha…</option>`+db.cad[k].map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(CADS[k].lbl(x))}</option>`).join('');
+  $('#ccStats').innerHTML=[[todas.length,'Pendências'],[todas.filter(s=>!s.condutor).length,'Sem condutor'],[todas.filter(s=>!s.viatura).length,'Sem viatura'],[todas.filter(s=>s.datas.includes(h)).length,'Para hoje'],[todas.filter(s=>!s.condutor&&candDe(s.id).length).length,'Com candidatos']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
+  const opt=(k,sel,ids)=>{const o=x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(CADS[k].lbl(x))}</option>`;
+    if(!ids||!ids.length)return `<option value="">Escolha…</option>`+db.cad[k].map(o).join('');
+    const a=db.cad[k].filter(x=>ids.includes(x.id)),b=db.cad[k].filter(x=>!ids.includes(x.id));
+    return `<option value="">Escolha…</option><optgroup label="Candidatos">${a.map(o).join('')}</optgroup><optgroup label="Outros condutores">${b.map(o).join('')}</optgroup>`};
+  const cands=s=>{const l=candDe(s.id);if(!l.length||s.condutor)return '';return `<div class="cands"><span class="k">Candidatos (${l.length}):</span>${l.map(k=>`<button type="button" data-cand="${esc(k.condutor_id)}" title="Candidatou-se em ${esc(fmtTs(k.created_at))}">${esc(k.condutor||'?')}</button>`).join('')}</div>`};
   $('#ccList').innerHTML=(!db.cad.viaturas.length||!db.cad.condutores.length?'<div class="alert warn" style="margin:0 0 12px">Cadastre viaturas e condutores na aba Cadastros para preencher aqui.</div>':'')+(l.length?`<div class="ccl">${l.map(s=>`<div class="cci" data-id="${esc(s.id)}">
     <div class="cct"><b>Nº ${esc(s.numero)}</b>${s.link?'<span class="sub">Pelo link</span>':''}<span class="st ${stc(s.status)}">${esc(s.status)}</span></div>
     <div class="inf"><div><span class="k">Data(s)</span>${fmtDatas(s.datas)}</div><div><span class="k">Horário</span>${hr(s)}${s.hl?`<span class="sub">No local ${esc(hlTxt(s))}</span>`:''}</div>
       <div><span class="k">Solicitante</span>${ou(s.solicitante)}${s.setor?`<span class="sub">${esc(s.setor)}</span>`:''}</div><div><span class="k">Local</span>${ou(s.local)}${s.saidaDe?`<span class="sub">Saída de ${esc(s.saidaDe)}</span>`:''}</div><div><span class="k">Passageiros</span>${s.qtd||0}</div></div>
-    <div class="sel"><div><label>Viatura</label><select data-k="v">${opt('viaturas',ccId('viaturas',s.viaturaId,s.viatura))}</select></div><div><label>Condutor</label><select data-k="c">${opt('condutores',ccId('condutores',s.condutorId,s.condutor))}</select></div>
+    ${cands(s)}<div class="sel"><div><label>Viatura</label><select data-k="v">${opt('viaturas',ccId('viaturas',s.viaturaId,s.viatura))}</select></div><div><label>Condutor</label><select data-k="c">${opt('condutores',ccId('condutores',s.condutorId,s.condutor),s.condutor?null:candDe(s.id).map(k=>k.condutor_id))}</select></div>
       <div class="bts"><button type="button" data-a="ver">Ver</button><button type="button" class="pri" data-a="ok">Confirmar</button></div></div>
     <div class="ccw"></div></div>`).join('')}</div>`
     :`<p class="empty">${todas.length?'Nenhuma pendência com esses filtros.':'Tudo certo: todas as solicitações já têm viatura e condutor.'}</p>`);
   document.querySelectorAll('#ccList .cci').forEach(ccAviso)}
+function ccMarca(box){const c=box.querySelector('[data-k=c]').value;box.querySelectorAll('[data-cand]').forEach(b=>b.classList.toggle('on',b.dataset.cand===c))}
 function ccCand(box){const s=db.sol.find(x=>x.id===box.dataset.id);if(!s)return null;const vid=box.querySelector('[data-k=v]').value,cid=box.querySelector('[data-k=c]').value;
   const v=db.cad.viaturas.find(x=>x.id===vid),c=db.cad.condutores.find(x=>x.id===cid);
   return {s,n:{...s,viaturaId:vid,viatura:v?CADS.viaturas.lbl(v):'',condutorId:cid,condutor:c?c.nome:''}}}
-function ccAviso(box){const r=ccCand(box);if(!r)return;const c=conflitos(r.n);
+function ccAviso(box){const r=ccCand(box);if(!r)return;ccMarca(box);const c=conflitos(r.n);
   box.querySelector('.ccw').innerHTML=c.length?`<div class="alert warn"><b>Choque de agenda:</b> ${c.map(o=>{const v=r.n.viaturaId&&o.viaturaId===r.n.viaturaId,k=r.n.condutorId&&o.condutorId===r.n.condutorId;return `Nº ${esc(o.numero)} (${o.datas.filter(d=>r.n.datas.includes(d)).map(br).join(', ')}) já usa ${v?'esta viatura':''}${v&&k?' e ':''}${k?'este condutor':''}.`}).join(' ')}</div>`:''}
 ['#ccQ','#ccF'].forEach(x=>$(x).addEventListener('input',renderConf));
 $('#ccAtualizar').onclick=async()=>{if(await recarregar())toast('Lista atualizada.')};
 $('#ccList').addEventListener('change',e=>{const box=e.target.closest('.cci');if(box&&e.target.matches('select'))ccAviso(box)});
-$('#ccList').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const box=b.closest('.cci'),r=ccCand(box);if(!r)return;
+$('#ccList').addEventListener('click',async e=>{const cb=e.target.closest('button[data-cand]');if(cb){const box=cb.closest('.cci'),sc=box.querySelector('[data-k=c]');if(!db.cad.condutores.some(x=>x.id===cb.dataset.cand))return toast('Esse condutor não está mais no cadastro.');sc.value=cb.dataset.cand;ccAviso(box);return}
+  const b=e.target.closest('button[data-a]');if(!b)return;const box=b.closest('.cci'),r=ccCand(box);if(!r)return;
   if(b.dataset.a==='ver')return ficha(r.s);
   const {s,n}=r;if(!n.viaturaId&&!n.condutorId)return toast('Escolha a viatura e/ou o condutor.');
   const v0=ccId('viaturas',s.viaturaId,s.viatura),c0=ccId('condutores',s.condutorId,s.condutor);
@@ -731,6 +762,30 @@ $('#ccList').addEventListener('click',async e=>{const b=e.target.closest('button
   const {error}=await sb.from(T_SOL).update({viatura_id:n.viaturaId||null,viatura:n.viatura,condutor_id:n.condutorId||null,condutor:n.condutor,status:st,log}).eq('id',s.id);
   b.disabled=false;if(error)return falha(error,'confirmar');
   await recarregar();toast(n.viaturaId&&n.condutorId?`Nº ${s.numero} confirmada${st!==s.status?' e aprovada':''}.`:`Nº ${s.numero} atualizada. Ainda falta ${n.viaturaId?'o condutor':'a viatura'}.`)});
+
+/* ---------- Vagas para condutores (link) ---------- */
+const urlVagas=t=>location.origin+'/onibus-vagas?t='+encodeURIComponent(t);
+function renderVagas(){const h=hoje(),l=vgAbertas().sort((a,b)=>(a.datas.find(d=>d>=h)||'').localeCompare(b.datas.find(d=>d>=h)||'')||(a.saida||'').localeCompare(b.saida||''));
+  $('#tVagas tbody').innerHTML=db.candErr?`<tr><td colspan="7" class="empty">Falta rodar o <b>supabase/onibus-vagas.sql</b> no SQL Editor para ver as candidaturas.</td></tr>`
+   :l.length?l.map(s=>{const c=candDe(s.id);return `<tr><td class="n">${esc(s.numero)}</td><td class="nw">${fmtDatas(s.datas.filter(d=>d>=h))}</td><td class="nw">${hr(s)}</td><td>${ou(s.local)}</td><td>${ou(s.viatura)}</td>
+     <td>${c.length?c.map(k=>esc(k.condutor)).join(', '):'<span class="sub" style="display:inline">Ninguém ainda</span>'}</td><td class="nw">${c.length?`<button type="button" class="sm" data-ir="${esc(s.id)}">Escolher</button>`:''}</td></tr>`}).join('')
+   :`<tr><td colspan="7" class="empty">Nenhuma missão em aberto: todas as de hoje em diante já têm condutor.</td></tr>`;
+  vgLink()}
+$('#tVagas').addEventListener('click',e=>{const b=e.target.closest('[data-ir]');if(!b)return;ccAba('pend');const box=[...document.querySelectorAll('#ccList .cci')].find(x=>x.dataset.id===b.dataset.ir);if(box){box.scrollIntoView({behavior:'smooth',block:'center'});box.style.outline='3px solid var(--ok)';setTimeout(()=>box.style.outline='',2000)}});
+let vgConf=null;
+function vgPede(btn,msg,ok){if(vgConf===btn){vgConf=null;return ok()}vgConf=btn;const t=btn.textContent;btn.textContent='Confirmar?';toast(msg);setTimeout(()=>{if(vgConf===btn){vgConf=null;btn.textContent=t}},5000)}
+async function vgLink(){const box=$('#vgLink');
+  const {data,error}=await withTimeout(sb.from('onibus_links_condutores').select('token,created_at').eq('ativo',true).order('created_at',{ascending:false})).catch(e=>({error:e}));
+  if(error){box.innerHTML=`<div class="alert err" style="margin:0">Não foi possível carregar o link. ${/onibus_links_condutores|does not exist|schema cache/i.test(String(error.message||''))?'Falta rodar o <b>supabase/onibus-vagas.sql</b> no SQL Editor.':'Tente de novo.'}</div>`;return}
+  const at=data&&data[0];
+  box.innerHTML=at?`<label for="vgUrl">Link ativo</label><div class="pw"><input id="vgUrl" readonly value="${esc(urlVagas(at.token))}"><button type="button" id="vgCopiar">Copiar</button></div><div class="hint">Gerado em ${esc(fmtTs(at.created_at))}. Gerar um novo desativa este.</div>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button type="button" class="del" id="vgDes">Desativar</button><button type="button" id="vgNovo">Gerar novo link</button></div>`
+   :'<div class="alert warn" style="margin:0 0 12px">Nenhum link ativo. Gere um para mandar aos condutores.</div><div class="row" style="justify-content:flex-end"><button type="button" class="pri" id="vgNovo">Gerar link</button></div>';
+  if(at){$('#vgCopiar').onclick=async()=>{try{await navigator.clipboard.writeText($('#vgUrl').value);toast('Link copiado.')}catch(e){$('#vgUrl').select();toast('Selecione e copie o link.')}};$('#vgUrl').onfocus=e=>e.target.select()}
+  const desativar=async()=>{if(!at)return true;const {error}=await sb.from('onibus_links_condutores').update({ativo:false}).eq('ativo',true);if(error){falha(error,'desativar o link');return false}return true};
+  const gerar=async()=>{if(!await desativar())return;const {error}=await sb.from('onibus_links_condutores').insert({});if(error)return falha(error,'gerar o link');toast('Link gerado.');vgLink()};
+  $('#vgNovo').onclick=e=>at?vgPede(e.currentTarget,'O link atual vai parar de funcionar. Clique de novo para confirmar.',gerar):gerar();
+  if(at)$('#vgDes').onclick=e=>vgPede(e.currentTarget,'Os condutores não conseguirão mais se candidatar. Clique de novo para confirmar.',async()=>{if(await desativar()){toast('Link desativado.');vgLink()}})}
 
 /* ---------- DIRSO: horas por condutor ---------- */
 const minDe=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?(+m[1])*60+(+m[2]):null};
