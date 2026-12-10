@@ -327,8 +327,8 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
   <div class="stats" id="dStats"></div>
   <div class="card">
     <div class="filters dfil">
-      <div><label for="dDe">De</label><input type="date" id="dDe"></div>
-      <div><label for="dAte">Até</label><input type="date" id="dAte"></div>
+      <div><label for="drDe">De</label><input type="date" id="drDe"></div>
+      <div><label for="drAte">Até</label><input type="date" id="drAte"></div>
       <div><label for="dSt">Situação</label><select id="dSt"><option value="">Todas, menos canceladas</option><option value="Concluída">Só concluídas</option><option value="ate-hoje">Até hoje (já realizadas)</option></select></div>
       <div><label for="dQ">Condutor</label><input id="dQ" placeholder="Buscar condutor…"></div>
     </div>
@@ -656,7 +656,7 @@ function duracao(s){// minutos por data, ou null quando falta horário
 const fmtH=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h+'h'+(r?String(r).padStart(2,'0'):'')};
 const chaveCond=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
 function dirsoDados(){
-  const de=$('#dDe').value,ate=$('#dAte').value,st=$('#dSt').value,h=hoje(),g=new Map();
+  const de=$('#drDe').value,ate=$('#drAte').value,st=$('#dSt').value,h=hoje(),g=new Map();
   for(const s of db.sol){if(s.status==='Cancelada'||!s.condutor)continue;if(st==='Concluída'&&s.status!=='Concluída')continue;
     const ds=s.datas.filter(d=>(!de||d>=de)&&(!ate||d<=ate)&&(st!=='ate-hoje'||d<=h));if(!ds.length)continue;
     const k=chaveCond(s.condutor);if(!g.has(k))g.set(k,{nome:s.condutor,itens:[],min:0,sem:0,dias:new Set()});
@@ -679,7 +679,7 @@ function histCond(c){
    '<button type="button" id="hcFechar">Fechar</button>');
   $('#hcFechar').onclick=()=>dlg.close();
   $('#dlgB').querySelector('tbody').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(s)ficha(s)}}
-['#dDe','#dAte','#dSt','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
+['#drDe','#drAte','#dSt','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
 $('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l=dirsoDados();
   const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas'];
   const rows=l.flatMap(c=>c.itens.map(({s,d,m})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',',')]));
