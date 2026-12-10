@@ -76,7 +76,7 @@ button.del{color:var(--red2)}
 .stat b{display:block;font-size:28px;line-height:1.1;color:var(--red)}
 .stat span{color:var(--mute);font-size:14px}
 .filters{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.filters.dfil{grid-template-columns:repeat(4,minmax(0,1fr))}
+.filters.dfil{grid-template-columns:repeat(3,minmax(0,1fr))}
 th.dn,td.dn{text-align:right;white-space:nowrap}td.hrs{font-weight:700;color:var(--red)}
 .dlist{width:100%;border-collapse:collapse;font-size:14px}.dlist th,.dlist td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dlist tfoot td{font-weight:700;border-bottom:0}
 .hv{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}.hv b{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
@@ -378,10 +378,12 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
       <div><label for="drDe">De</label><input type="date" id="drDe"></div>
       <div><label for="drAte">Até</label><input type="date" id="drAte"></div>
       <div><label for="dSt">Situação</label><select id="dSt"><option value="">Todas, menos canceladas</option><option value="Concluída">Só concluídas</option><option value="ate-hoje">Até hoje (já realizadas)</option></select></div>
+      <div><label for="dOrd">Ordem</label><select id="dOrd"><option value="menos">Menos horas primeiro</option><option value="mais">Mais horas primeiro</option><option value="nome">Nome (A–Z)</option></select></div>
+      <div><label for="dZero">Mostrar</label><select id="dZero"><option value="todos">Todos os condutores cadastrados</option><option value="com">Só quem teve missão no período</option></select></div>
       <div><label for="dQ">Condutor</label><input id="dQ" placeholder="Buscar condutor…"></div>
     </div>
     <div class="scroll"><table class="stack" id="tDirso"><thead><tr><th>Condutor</th><th class="dn">Missões</th><th class="dn">Dias</th><th class="dn">Horas</th><th class="dn">Sem horário</th><th></th></tr></thead><tbody></tbody></table></div>
-    <p class="hint" style="margin-top:12px">Cada missão conta da saída até a chegada. Se faltar uma das duas, usa o horário no local (início e término). A duração vale para cada data da solicitação. Missões sem horário completo aparecem em "Sem horário" e não entram na soma.</p>
+    <p class="hint" style="margin-top:12px">Cada missão conta da saída até a chegada. Se faltar uma das duas, usa o horário no local (início e término). A duração vale para cada data da solicitação. Missões sem horário completo aparecem em "Sem horário" e não entram na soma. A lista começa por quem tem menos horas; troque em "Ordem".</p>
   </div>
 </section>
 
@@ -808,15 +810,17 @@ function dirsoDados(){
     const ds=s.datas.filter(d=>(!de||d>=de)&&(!ate||d<=ate)&&(st!=='ate-hoje'||d<=h));if(!ds.length)continue;
     const k=chaveCond(s.condutor);if(!g.has(k))g.set(k,{nome:s.condutor,itens:[],min:0,sem:0,dias:new Set()});
     const c=g.get(k),m0=duracao(s);for(const d of ds){const aj=Number.isFinite(s.hd[d]),m=aj?s.hd[d]:m0;c.dias.add(d);c.itens.push({s,d,m,aj,m0});if(m===null)c.sem++;else c.min+=m}}
-  const q=chaveCond($('#dQ').value);
-  return [...g.values()].filter(c=>!q||chaveCond(c.nome).includes(q)).map(c=>(c.itens.sort((x,y)=>x.d.localeCompare(y.d)||x.s.numero.localeCompare(y.s.numero)),c)).sort((a,b)=>b.min-a.min||a.nome.localeCompare(b.nome,'pt-BR'))}
+  if($('#dZero').value!=='com')for(const x of db.cad.condutores){const k=chaveCond(x.nome);if(k&&!g.has(k))g.set(k,{nome:x.nome,itens:[],min:0,sem:0,dias:new Set()})}
+  const q=chaveCond($('#dQ').value),o=$('#dOrd').value,nm=(a,b)=>a.nome.localeCompare(b.nome,'pt-BR');
+  const ord=o==='nome'?nm:o==='mais'?(a,b)=>b.min-a.min||nm(a,b):(a,b)=>a.min-b.min||a.itens.length-b.itens.length||nm(a,b);
+  return [...g.values()].filter(c=>!q||chaveCond(c.nome).includes(q)).map(c=>(c.itens.sort((x,y)=>x.d.localeCompare(y.d)||x.s.numero.localeCompare(y.s.numero)),c)).sort(ord)}
 function renderDirso(){
-  const l=dirsoDados(),tot=l.reduce((t,c)=>t+c.min,0),miss=new Set(l.flatMap(c=>c.itens.map(i=>i.s.id))).size,sem=l.reduce((t,c)=>t+c.sem,0);
+  const l=dirsoDados(),com=l.filter(c=>c.itens.length),tot=l.reduce((t,c)=>t+c.min,0),miss=new Set(l.flatMap(c=>c.itens.map(i=>i.s.id))).size,sem=l.reduce((t,c)=>t+c.sem,0);
   const semCond=db.sol.filter(s=>s.status!=='Cancelada'&&!s.condutor).length;
-  $('#dStats').innerHTML=[[fmtH(tot),'Horas no período'],[l.length,'Condutores'],[miss,'Missões'],[sem,'Sem horário completo']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
+  $('#dStats').innerHTML=[[fmtH(tot),'Horas no período'],[com.length+(l.length>com.length?' de '+l.length:''),'Condutores com missão'],[miss,'Missões'],[sem,'Sem horário completo']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
   $('#dSub').textContent='Horas somadas a partir do histórico de solicitações de cada condutor.'+(semCond?` ${semCond} solicitação(ões) ainda sem condutor não entram aqui.`:'');
-  $('#tDirso tbody').innerHTML=l.length?l.map((c,i)=>`<tr><td class="n">${esc(c.nome)}</td><td class="dn">${new Set(c.itens.map(x=>x.s.id)).size}</td><td class="dn">${c.dias.size}</td><td class="dn hrs">${fmtH(c.min)}</td><td class="dn">${c.sem?`<span class="tbd">${c.sem}</span>`:`<span class="okb ic" title="Todas as missões com horário" aria-label="Todas as missões com horário">${ICO.ok}</span>`}</td><td class="nw"><button class="sm" data-i="${i}">Histórico</button></td></tr>`).join('')
-    :`<tr><td colspan="6" class="empty">Nenhum condutor com missões nesse período.</td></tr>`;
+  $('#tDirso tbody').innerHTML=l.length?l.map((c,i)=>`<tr><td class="n">${esc(c.nome)}</td><td class="dn">${new Set(c.itens.map(x=>x.s.id)).size}</td><td class="dn">${c.dias.size}</td><td class="dn hrs">${fmtH(c.min)}</td><td class="dn">${!c.itens.length?'—':c.sem?`<span class="tbd">${c.sem}</span>`:`<span class="okb ic" title="Todas as missões com horário" aria-label="Todas as missões com horário">${ICO.ok}</span>`}</td><td class="nw">${c.itens.length?`<button class="sm" data-i="${i}">Histórico</button>`:'<span class="sub" style="display:inline">Sem missões</span>'}</td></tr>`).join('')
+    :`<tr><td colspan="6" class="empty">Nenhum condutor nesse período.</td></tr>`;
   $('#tDirso').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)histCond(l[+b.dataset.i])}}
 const ICO={ed:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg>',
   ok:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -858,7 +862,7 @@ function histCond(c){
     if(d.id){const s=db.sol.find(x=>x.id===d.id);if(s)ficha(s)}});
   $('#hcBody').addEventListener('keydown',e=>{if(!e.target.classList.contains('hq'))return;if(e.key==='Enter'){e.preventDefault();confirma(edit)}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();edit=-1;pinta()}});
   pinta()}
-['#drDe','#drAte','#dSt','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
+['#drDe','#drAte','#dSt','#dOrd','#dZero','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
 $('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l=dirsoDados();
   const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas','Ajustada'];
   const rows=l.flatMap(c=>c.itens.map(({s,d,m,aj})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',','),aj?'Sim':'']));
