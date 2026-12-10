@@ -156,6 +156,12 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
 .impg .lb{color:var(--mute);font-size:12px;display:block}
 .impi details{font-size:13px;color:var(--mute)}.impi details pre{white-space:pre-wrap;margin:6px 0 0;font-family:inherit}
 .okb{color:var(--ok);background:var(--ok-soft);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.nbadge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:#fff;color:var(--red);font-size:12px;font-weight:800;line-height:20px;text-align:center;margin-left:4px}nav a[aria-current=page] .nbadge{background:var(--red);color:#fff}
+.ccl{display:grid;gap:12px}.cci{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--soft)}
+.cci .cct{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:10px}.cci .cct b{font-size:16px}.cci .cct .sub{display:inline}
+.cci .inf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;font-size:14px;margin-bottom:12px}.cci .inf span.k{display:block;color:var(--mute);font-size:12px}
+.cci .sel{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:end}.cci .sel .bts{display:flex;gap:6px}
+@media(max-width:600px){.cci .inf{grid-template-columns:1fr 1fr}.cci .sel{grid-template-columns:1fr}.cci .sel .bts{justify-content:flex-end}}
 .okb.ic{display:inline-flex;align-items:center;padding:3px 8px;vertical-align:middle}.okb.ic svg{width:15px;height:15px}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(120px);background:var(--ink);color:var(--paper);padding:12px 20px;border-radius:10px;font-weight:600;transition:transform .25s;z-index:99;max-width:90vw}
 #toast.on{transform:translateX(-50%)}
@@ -187,6 +193,7 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
     <a href="#nova" data-v="nova"><span class="longo">Nova solicitação</span><span class="curto">+ Nova</span></a>
     <a href="#historico" data-v="historico">Histórico</a>
     <a href="#cadastros" data-v="cadastros">Cadastros</a>
+    <a href="#confirmar" data-v="confirmar"><span class="longo">Confirmação de Condutores</span><span class="curto">Confirmar</span> <span class="nbadge" id="ccBadge" hidden></span></a>
     <a href="#dirso" data-v="dirso">DIRSO</a>
     <a href="#acessos" data-v="acessos" id="navAcessos" hidden>Acessos</a>
   </nav>
@@ -327,6 +334,21 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
   <div class="cads" id="cads"></div>
 </section>
 
+<!-- CONFIRMAÇÃO DE CONDUTORES -->
+<section id="v-confirmar" hidden>
+  <div class="head"><div><h2>Confirmação de Condutores</h2><p id="ccSub">Solicitações que ainda estão sem viatura ou sem condutor.</p></div>
+    <div class="row"><button type="button" id="ccAtualizar">Atualizar</button></div></div>
+  <div class="stats" id="ccStats"></div>
+  <div class="card">
+    <div class="filters">
+      <div class="q"><label for="ccQ">Buscar</label><input id="ccQ" placeholder="Nº, solicitante, local…"></div>
+      <div><label for="ccF">Mostrar</label><select id="ccF"><option value="">Todas as pendências</option><option value="prox">Só de hoje em diante</option><option value="link">Só as que vieram pelo link</option></select></div>
+    </div>
+    <div id="ccList"></div>
+    <p class="hint" style="margin-top:12px">Escolha a viatura e o condutor e toque em Confirmar. Se a solicitação estiver Pendente e ficar com os dois, ela passa para Aprovada. Canceladas e concluídas não aparecem aqui.</p>
+  </div>
+</section>
+
 <!-- DIRSO: horas por condutor -->
 <section id="v-dirso" hidden>
   <div class="head"><div><h2>DIRSO — horas por condutor</h2><p id="dSub">Horas somadas a partir do histórico de solicitações de cada condutor.</p></div>
@@ -422,20 +444,20 @@ async function loadAll(){
   db={cad,sol:sol.map(fromRow)};
 }
 async function recarregar(){try{await withTimeout(loadAll(),30000)}catch(e){falha(e,'atualizar os dados');return false}
-  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='nova')fillSelects();return true}
+  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')renderConf();if(v==='nova')fillSelects();ccConta();return true}
 const hr=s=>s.saida?esc(s.saida)+(s.chegada?' – '+esc(s.chegada):''):'<span class="tbd">A definir</span>';
 const hlTxt=s=>s.hl?s.hl+(s.hlf?' às '+s.hlf:''):'';
 const hrTxt=s=>s.saida?s.saida+(s.chegada?' às '+s.chegada:''):'A definir';
 const logItem=(a,k)=>k?{q:agora(),a,u:me.email,k}:{q:agora(),a,u:me.email};
 
 /* ---------- navegação ---------- */
-const VIEWS=['nova','historico','cadastros','dirso','acessos'];
+const VIEWS=['nova','historico','cadastros','confirmar','dirso','acessos'];
 function route(){if(!ready)return;
   let v=location.hash.slice(1);if(!VIEWS.includes(v)||(v==='acessos'&&!me.admin))v='historico';
   $('#gate').hidden=true;
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');try{a.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}else a.removeAttribute('aria-current')});
-  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='acessos')loadOps();
+  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='confirmar')renderConf();if(v==='acessos')loadOps();ccConta();
   if(v==='nova'){fillSelects();if(!editId&&!$('#solNum').textContent)resetForm()}
   window.scrollTo(0,0)}
 addEventListener('hashchange',route);
@@ -667,6 +689,48 @@ function renderHist(){
 ['#fQ','#fSt','#fVtr','#fDe','#fAte'].forEach(s=>$(s).addEventListener('input',renderHist));
 $('#tHist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(!s)return;if(b.dataset.a==='ver')ficha(s);else carregar(s)});
 
+
+/* ---------- Confirmação de Condutores ---------- */
+const ccPend=()=>db.sol.filter(s=>s.status!=='Cancelada'&&s.status!=='Concluída'&&(!s.viatura||!s.condutor));
+const ccId=(k,id,nome)=>{if(id&&db.cad[k].some(x=>x.id===id))return id;const n=compacto(nome||'');if(!n)return '';const f=db.cad[k].find(x=>compacto(k==='viaturas'?x.prefixo:x.nome)===n||compacto(CADS[k].lbl(x))===n);return f?f.id:''};
+function ccConta(){const n=ccPend().length,b=$('#ccBadge');if(!b)return;b.textContent=n;b.hidden=!n}
+function renderConf(){
+  const h=hoje(),todas=ccPend(),q=$('#ccQ').value.trim().toLowerCase(),f=$('#ccF').value;
+  const prox=s=>s.datas.filter(d=>d>=h)[0]||s.datas[s.datas.length-1]||'9999';
+  const l=todas.filter(s=>(f!=='prox'||!s.datas.length||s.datas.some(d=>d>=h))&&(f!=='link'||s.link)&&(!q||[s.numero,s.solicitante,s.setor,s.local,s.saidaDe,s.finalidade].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>{const pa=!a.datas.length||a.datas.some(d=>d>=h),pb=!b.datas.length||b.datas.some(d=>d>=h);return pa!==pb?(pa?-1:1):prox(a).localeCompare(prox(b))||(a.saida||'').localeCompare(b.saida||'')});
+  ccConta();
+  $('#ccStats').innerHTML=[[todas.length,'Pendências'],[todas.filter(s=>!s.condutor).length,'Sem condutor'],[todas.filter(s=>!s.viatura).length,'Sem viatura'],[todas.filter(s=>s.datas.includes(h)).length,'Para hoje']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
+  const opt=(k,sel)=>`<option value="">Escolha…</option>`+db.cad[k].map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(CADS[k].lbl(x))}</option>`).join('');
+  $('#ccList').innerHTML=(!db.cad.viaturas.length||!db.cad.condutores.length?'<div class="alert warn" style="margin:0 0 12px">Cadastre viaturas e condutores na aba Cadastros para preencher aqui.</div>':'')+(l.length?`<div class="ccl">${l.map(s=>`<div class="cci" data-id="${esc(s.id)}">
+    <div class="cct"><b>Nº ${esc(s.numero)}</b>${s.link?'<span class="sub">Pelo link</span>':''}<span class="st ${stc(s.status)}">${esc(s.status)}</span></div>
+    <div class="inf"><div><span class="k">Data(s)</span>${fmtDatas(s.datas)}</div><div><span class="k">Horário</span>${hr(s)}${s.hl?`<span class="sub">No local ${esc(hlTxt(s))}</span>`:''}</div>
+      <div><span class="k">Solicitante</span>${ou(s.solicitante)}${s.setor?`<span class="sub">${esc(s.setor)}</span>`:''}</div><div><span class="k">Local</span>${ou(s.local)}${s.saidaDe?`<span class="sub">Saída de ${esc(s.saidaDe)}</span>`:''}</div><div><span class="k">Passageiros</span>${s.qtd||0}</div></div>
+    <div class="sel"><div><label>Viatura</label><select data-k="v">${opt('viaturas',ccId('viaturas',s.viaturaId,s.viatura))}</select></div><div><label>Condutor</label><select data-k="c">${opt('condutores',ccId('condutores',s.condutorId,s.condutor))}</select></div>
+      <div class="bts"><button type="button" data-a="ver">Ver</button><button type="button" class="pri" data-a="ok">Confirmar</button></div></div>
+    <div class="ccw"></div></div>`).join('')}</div>`
+    :`<p class="empty">${todas.length?'Nenhuma pendência com esses filtros.':'Tudo certo: todas as solicitações já têm viatura e condutor.'}</p>`);
+  document.querySelectorAll('#ccList .cci').forEach(ccAviso)}
+function ccCand(box){const s=db.sol.find(x=>x.id===box.dataset.id);if(!s)return null;const vid=box.querySelector('[data-k=v]').value,cid=box.querySelector('[data-k=c]').value;
+  const v=db.cad.viaturas.find(x=>x.id===vid),c=db.cad.condutores.find(x=>x.id===cid);
+  return {s,n:{...s,viaturaId:vid,viatura:v?CADS.viaturas.lbl(v):'',condutorId:cid,condutor:c?c.nome:''}}}
+function ccAviso(box){const r=ccCand(box);if(!r)return;const c=conflitos(r.n);
+  box.querySelector('.ccw').innerHTML=c.length?`<div class="alert warn"><b>Choque de agenda:</b> ${c.map(o=>{const v=r.n.viaturaId&&o.viaturaId===r.n.viaturaId,k=r.n.condutorId&&o.condutorId===r.n.condutorId;return `Nº ${esc(o.numero)} (${o.datas.filter(d=>r.n.datas.includes(d)).map(br).join(', ')}) já usa ${v?'esta viatura':''}${v&&k?' e ':''}${k?'este condutor':''}.`}).join(' ')}</div>`:''}
+['#ccQ','#ccF'].forEach(x=>$(x).addEventListener('input',renderConf));
+$('#ccAtualizar').onclick=async()=>{if(await recarregar())toast('Lista atualizada.')};
+$('#ccList').addEventListener('change',e=>{const box=e.target.closest('.cci');if(box&&e.target.matches('select'))ccAviso(box)});
+$('#ccList').addEventListener('click',async e=>{const b=e.target.closest('button[data-a]');if(!b)return;const box=b.closest('.cci'),r=ccCand(box);if(!r)return;
+  if(b.dataset.a==='ver')return ficha(r.s);
+  const {s,n}=r;if(!n.viaturaId&&!n.condutorId)return toast('Escolha a viatura e/ou o condutor.');
+  const v0=ccId('viaturas',s.viaturaId,s.viatura),c0=ccId('condutores',s.condutorId,s.condutor);
+  if(n.viaturaId===v0&&n.condutorId===c0&&(n.viatura||'')===(s.viatura||'')&&(n.condutor||'')===(s.condutor||''))return toast('Nada mudou.');
+  const st=s.status==='Pendente'&&n.viaturaId&&n.condutorId?'Aprovada':s.status;
+  const partes=[];if((n.viatura||'')!==(s.viatura||''))partes.push('viatura: '+(n.viatura||'a definir'));if((n.condutor||'')!==(s.condutor||''))partes.push('condutor: '+(n.condutor||'a definir'));
+  const log=[...s.log,logItem('Confirmação de condutores — '+partes.join(', ')+(st!==s.status?' — situação: '+st:''))];
+  b.disabled=true;
+  const {error}=await sb.from(T_SOL).update({viatura_id:n.viaturaId||null,viatura:n.viatura,condutor_id:n.condutorId||null,condutor:n.condutor,status:st,log}).eq('id',s.id);
+  b.disabled=false;if(error)return falha(error,'confirmar');
+  await recarregar();toast(n.viaturaId&&n.condutorId?`Nº ${s.numero} confirmada${st!==s.status?' e aprovada':''}.`:`Nº ${s.numero} atualizada. Ainda falta ${n.viaturaId?'o condutor':'a viatura'}.`)});
 
 /* ---------- DIRSO: horas por condutor ---------- */
 const minDe=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?(+m[1])*60+(+m[2]):null};
