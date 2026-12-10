@@ -223,7 +223,7 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
   <form class="card" id="fSol" novalidate>
     <div class="head">
       <div><h2 id="solTitle">Nova solicitação</h2><p>Campos com <span class="req">*</span> são obrigatórios.</p></div>
-      <div class="row"><button type="button" class="wa" id="bWa">Colar do WhatsApp</button><span class="num" id="solNum"></span></div>
+      <div class="row"><button type="button" id="bLink">Link para solicitantes</button><button type="button" class="wa" id="bWa">Colar do WhatsApp</button><span class="num" id="solNum"></span></div>
     </div>
 
     <fieldset><legend><b>1</b>Solicitante</legend>
@@ -403,7 +403,7 @@ function gate(msg){const g=$('#gate');g.innerHTML=msg;g.hidden=false;document.qu
 /* ---------- dados (Supabase) ---------- */
 const fromRow=r=>({id:r.id,numero:r.numero,criado:fmtTs(r.created_at),solicitante:r.solicitante,setor:r.setor||'',contato:r.contato||'',local:r.local,saidaDe:r.saida_de||'',finalidade:r.finalidade||'',
   datas:(r.datas||[]).slice().sort(),saida:(r.saida||'').slice(0,5),chegada:(r.chegada||'').slice(0,5),hl:(r.hora_local||'').slice(0,5),hlf:(r.hora_local_fim||'').slice(0,5),viaturaId:r.viatura_id,viatura:r.viatura||'',condutorId:r.condutor_id,condutor:r.condutor||'',
-  passageiros:Array.isArray(r.passageiros)?r.passageiros:[],qtd:r.qtd||0,status:r.status,obs:r.obs||'',log:Array.isArray(r.log)?r.log:[]});
+  passageiros:Array.isArray(r.passageiros)?r.passageiros:[],qtd:r.qtd||0,status:r.status,obs:r.obs||'',log:Array.isArray(r.log)?r.log:[],link:!!r.origem_link});
 const toRow=s=>({solicitante:s.solicitante,setor:s.setor,contato:s.contato,local:s.local,saida_de:s.saidaDe,finalidade:s.finalidade,datas:s.datas,saida:s.saida||null,chegada:s.chegada||null,hora_local:s.hl||null,hora_local_fim:s.hlf||null,
   viatura_id:s.viaturaId||null,viatura:s.viatura,condutor_id:s.condutorId||null,condutor:s.condutor,passageiros:s.passageiros,qtd:s.qtd,status:s.status,obs:s.obs,log:s.log});
 async function loadAll(){
@@ -509,11 +509,24 @@ async function autoCadastro(s){
   const ls=new Set();for(const l of [s.local,s.saidaDe])if(l&&!ls.has(l.toLowerCase())&&!db.cad.locais.some(x=>(x.nome||'').toLowerCase()===l.toLowerCase())){ls.add(l.toLowerCase());novos.push({tipo:'locais',dados:{nome:l,endereco:''}})}
   if(novos.length){const {error}=await sb.from(T_CAD).insert(novos);if(!error)for(const n of novos)db.cad[n.tipo].push({id:'novo',...n.dados})}
 }
-$('#fSol').addEventListener('submit',async e=>{e.preventDefault();
+$('#fSol').addEventListener('submit',e=>{e.preventDefault();
   const s=coletar(),err=[];
   if(!s.solicitante&&!adOn('solic'))err.push('Solicitante');if(!s.local&&!adOn('local'))err.push('Local / destino');if(!s.datas.length&&!adOn('datas'))err.push('Ao menos uma data');if(!s.saida&&!adOn('horario'))err.push('Horário de saída');if(!s.viaturaId&&!adOn('vtr'))err.push('Viatura');if(!s.condutorId&&!adOn('cond'))err.push('Condutor');
   if(err.length){$('#formErr').innerHTML=`<div class="alert err"><b>Preencha</b> (ou marque "Ainda a definir"): ${err.join(', ')}.</div>`;$('#formErr').scrollIntoView({block:'center'});return}
   $('#formErr').innerHTML='';
+  const ed=!!db.sol.find(x=>x.id===editId);
+  abrir(ed?'Confira as alterações':'Confira os dados',`<p style="margin:0 0 12px">Veja se está tudo certo antes de ${ed?'salvar':'registrar'}.</p>${$('#conflitos').innerHTML}${resumoSol(s)}`,
+    `<button type="button" id="cVolta">Corrigir</button><button type="button" class="pri" id="cOk">${ed?'Confirmar e salvar':'Confirmar e registrar'}</button>`);
+  $('#cVolta').onclick=()=>dlg.close();$('#cOk').onclick=()=>{dlg.close();salvarSol(s)};
+});
+function resumoSol(s){const it=(k,v,full)=>`<div${full?' class="full"':''}><dt>${k}</dt><dd>${v||'—'}</dd></div>`;
+  return `<dl class="ficha">${it('Solicitante',ou(s.solicitante))}${it('Setor / OBM',esc(s.setor))}${it('Contato',esc(s.contato))}
+    ${it('Local / destino',ou(s.local))}${it('Horário no local',esc(hlTxt(s)))}${it('Local de saída',esc(s.saidaDe))}${it('Finalidade',esc(s.finalidade))}
+    ${it('Data(s)',s.datas.length?s.datas.map(br).join(', '):AD_TAG,1)}${it('Saída',s.saida?esc(s.saida):AD_TAG)}${it('Previsão de chegada',esc(s.chegada))}
+    ${it('Viatura',ou(s.viatura))}${it('Condutor',ou(s.condutor))}${it('Situação',`<span class="st ${stc(s.status)}">${esc(s.status)}</span>`)}${it('Passageiros',(s.qtd||0)+' no total')}
+    ${s.passageiros.length?it('Relação nominal','<ol style="margin:4px 0;padding-left:22px">'+s.passageiros.map(p=>`<li>${esc(p.nome)}${p.ident?' — '+esc(p.ident):''}</li>`).join('')+'</ol>',1):''}
+    ${s.obs?it('Observações',esc(s.obs).replace(/\n/g,'<br>'),1):''}</dl>`}
+async function salvarSol(s){
   const b=$('#bSalvar'),txt=b.textContent;b.disabled=true;b.textContent='Salvando…';
   try{
     const old=db.sol.find(x=>x.id===editId);let num;
@@ -525,7 +538,7 @@ $('#fSol').addEventListener('submit',async e=>{e.preventDefault();
     const vindo=impAtual;resetForm();await recarregar();
     if(vindo&&impItens.some(i=>!i.feito&&i!==vindo.item)){vindo.item.feito=num;renderImp();$('#imp').scrollIntoView({behavior:'smooth'})}else{if(vindo)vindo.item.feito=num;location.hash='historico'}
   }catch(x){falha(x,'salvar a solicitação')}finally{b.disabled=false;b.textContent=txt}
-});
+}
 
 /* ---------- colar do WhatsApp (texto ou print) ---------- */
 let impItens=[],impAtual=null,impTimer=null;
@@ -638,7 +651,7 @@ function renderHist(){
   $('#stats').innerHTML=[[db.sol.length,'Total registradas'],[cnt('Pendente'),'Pendentes'],[ativos.filter(s=>s.datas.includes(h)).length,'Saídas hoje'],[ativos.filter(s=>s.status!=='Concluída'&&s.datas.some(d=>d>h)).length,'Próximas'],[cnt('Concluída'),'Concluídas']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
   const l=filtrar();$('#histSub').textContent=`${l.length} de ${db.sol.length} solicitação(ões)`;
   $('#tHist tbody').innerHTML=l.length?l.map(s=>{const nf=faltam(s);return `<tr${nf?' class="pend"':''}>
-    <td class="n">${esc(s.numero)}${nf?`<span class="pendn">${nf} a definir</span>`:''}</td><td class="nw">${fmtDatas(s.datas)}</td><td class="nw">${hr(s)}</td>
+    <td class="n">${esc(s.numero)}${s.link?'<span class="sub">Pelo link</span>':''}${nf?`<span class="pendn">${nf} a definir</span>`:''}</td><td class="nw">${fmtDatas(s.datas)}</td><td class="nw">${hr(s)}</td>
     <td>${ou(s.solicitante)}<span class="sub">${esc(s.setor)}</span></td><td>${ou(s.local)}${s.hl?`<span class="sub">No local: ${esc(hlTxt(s))}</span>`:''}<span class="sub">${esc(s.finalidade)}</span></td>
     <td>${ou(s.viatura)}${s.condutor?`<span class="sub">${esc(s.condutor)}</span>`:'<span class="pendn">Condutor a definir</span>'}</td><td>${s.qtd||0}</td><td><span class="st ${stc(s.status)}">${esc(s.status)}</span></td>
     <td class="nw"><button class="sm" data-a="ver" data-id="${s.id}">Ver</button> <button class="sm" data-a="edit" data-id="${s.id}">Editar</button></td></tr>`}).join('')
@@ -685,6 +698,28 @@ $('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l
   const rows=l.flatMap(c=>c.itens.map(({s,d,m})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',',')]));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='onibus-dirso-'+hoje()+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Planilha gerada ('+rows.length+' linhas).')};
+
+/* ---------- link público: só a página de nova solicitação ---------- */
+const urlLink=t=>location.origin+'/onibus-solicitar?t='+encodeURIComponent(t);
+let lkConf=null;
+function pedeConf(btn,msg,ok){if(lkConf===btn){lkConf=null;return ok()}lkConf=btn;const t=btn.textContent;btn.textContent='Confirmar?';toast(msg);setTimeout(()=>{if(lkConf===btn){lkConf=null;btn.textContent=t}},5000)}
+async function telaLink(){
+  abrir('Link para solicitantes','<p class="sub">Carregando…</p>','');
+  const {data,error}=await withTimeout(sb.from('onibus_links').select('token,created_at').eq('ativo',true).order('created_at',{ascending:false})).catch(e=>({error:e}));
+  if(error){$('#dlgB').innerHTML=`<div class="alert err">Não foi possível carregar o link. ${/onibus_links|does not exist|schema cache/i.test(String(error.message||''))?'Falta rodar o <b>supabase/onibus-link.sql</b> no SQL Editor.':'Tente de novo.'}</div>`;$('#dlgF').innerHTML='<button type="button" id="lkOk">Fechar</button>';$('#lkOk').onclick=()=>dlg.close();return}
+  const at=data&&data[0];
+  $('#dlgB').innerHTML=`<p style="margin-top:0">Quem abrir este link vê <b>só o formulário de nova solicitação</b>, sem login. A pessoa confere os dados antes de enviar e depois acompanha a situação na mesma página. Aqui, a solicitação entra como <span class="st Pendente">Pendente</span>, marcada "Pelo link", sem viatura nem condutor.</p>
+    ${at?`<label for="lkUrl">Link ativo</label><div class="pw"><input id="lkUrl" readonly value="${esc(urlLink(at.token))}"><button type="button" id="lkCopiar">Copiar</button></div><div class="hint">Gerado em ${esc(fmtTs(at.created_at))}. Gerar um novo desativa este.</div>`
+      :'<div class="alert warn">Nenhum link ativo. Gere um para compartilhar.</div>'}`;
+  $('#dlgF').innerHTML=at?'<button type="button" class="del" id="lkDes">Desativar</button><button type="button" id="lkNovo">Gerar novo link</button><button type="button" class="pri" id="lkOk">Pronto</button>':'<button type="button" id="lkOk">Fechar</button><button type="button" class="pri" id="lkNovo">Gerar link</button>';
+  $('#lkOk').onclick=()=>dlg.close();
+  if(at){$('#lkCopiar').onclick=async()=>{try{await navigator.clipboard.writeText($('#lkUrl').value);toast('Link copiado.')}catch(e){$('#lkUrl').select();toast('Selecione e copie o link.')}};$('#lkUrl').onfocus=e=>e.target.select()}
+  const desativar=async()=>{if(!at)return true;const {error}=await sb.from('onibus_links').update({ativo:false}).eq('ativo',true);if(error){falha(error,'desativar o link');return false}return true};
+  const gerar=async()=>{if(!await desativar())return;const {error}=await sb.from('onibus_links').insert({});if(error)return falha(error,'gerar o link');toast('Link gerado.');telaLink()};
+  $('#lkNovo').onclick=e=>at?pedeConf(e.currentTarget,'O link atual vai parar de funcionar. Clique de novo para confirmar.',gerar):gerar();
+  if(at)$('#lkDes').onclick=e=>pedeConf(e.currentTarget,'Quem tiver o link não conseguirá mais enviar. Clique de novo para confirmar.',async()=>{if(await desativar()){toast('Link desativado.');telaLink()}});
+}
+$('#bLink').onclick=telaLink;
 
 /* ---------- diálogo / ficha ---------- */
 const dlg=$('#dlg');$('#dlgX').onclick=()=>dlg.close();
