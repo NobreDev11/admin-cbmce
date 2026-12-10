@@ -81,7 +81,7 @@ th.dn,td.dn{text-align:right;white-space:nowrap}td.hrs{font-weight:700;color:var
 .dlist{width:100%;border-collapse:collapse;font-size:14px}.dlist th,.dlist td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dlist tfoot td{font-weight:700;border-bottom:0}
 .hv{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}.hv b{font-variant-numeric:tabular-nums;min-width:3.2em;text-align:right}
 .hed{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end;flex-wrap:nowrap}.hed span{color:var(--mute);font-size:13px}
-.hq{width:62px;min-height:36px;padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
+.hq{width:70px;min-height:36px;padding:5px 6px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.dlist.stack td{padding:3px 0;padding-inline-start:8em;text-align:start;border:0}.dlist.stack tr{border-bottom:1px solid var(--line)}.dlist.stack tfoot td:first-child{padding-inline-start:0}.hv,.hed{justify-content:flex-start}.hed{flex-wrap:wrap}.hq{width:54px}}
 .hq::-webkit-inner-spin-button,.hq::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.hq{-moz-appearance:textfield}
 button.ico{min-height:36px;width:36px;padding:0;justify-content:center;border-radius:8px}button.ico.ok{background:var(--ok);border-color:var(--ok);color:#fff}button.ico.ok:hover{color:#fff;opacity:.9}
@@ -697,13 +697,13 @@ const ICO={ed:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true
 function histCond(c){
   let edit=-1;
   abrir('Histórico — '+c.nome,`<p class="sub" id="hcRes" style="margin:0 0 10px"></p>
-   <p class="hint" style="margin:0 0 10px">Para corrigir as horas de uma missão, toque no lápis, informe a quantidade (horas e minutos) e confirme. O valor ajustado vale só para a DIRSO e fica registrado nas movimentações da solicitação.</p>
+   <p class="hint" style="margin:0 0 10px">Para corrigir as horas de uma missão, toque no lápis, informe quanto tempo o condutor ficou na demanda (ex.: 6 ou 10) e confirme. O valor ajustado vale só para a DIRSO e fica registrado nas movimentações da solicitação.</p>
    <div class="scroll"><table class="dlist stack"><thead><tr><th>Data</th><th>Nº</th><th>Destino</th><th>Horário</th><th>Situação</th><th class="dn">Horas</th><th></th></tr></thead><tbody id="hcBody"></tbody>
    <tfoot><tr><td colspan="5">Total</td><td class="dn" id="hcTot"></td><td></td></tr></tfoot></table></div>`,
    '<button type="button" id="hcFechar">Fechar</button>');
   $('#hcFechar').onclick=()=>dlg.close();
   const celula=(it,i)=>{const {m,aj}=it;
-    if(i===edit)return `<div class="hed"><input type="number" class="hq" id="hqH" min="0" max="24" step="1" inputmode="numeric" value="${m==null?'':Math.floor(m/60)}" aria-label="Horas"><span>h</span><input type="number" class="hq" id="hqM" min="0" max="59" step="5" inputmode="numeric" value="${m==null?'':m%60}" aria-label="Minutos"><span>min</span>
+    if(i===edit)return `<div class="hed"><input class="hq" id="hqH" inputmode="decimal" maxlength="5" placeholder="ex.: 6" value="${m==null?'':String(+(m/60).toFixed(2)).replace('.',',')}" aria-label="Quantidade de horas"><span>h</span>
       <button type="button" class="ico ok" data-ok="${i}" title="Confirmar" aria-label="Confirmar">${ICO.ok}</button><button type="button" class="ico" data-x="${i}" title="Cancelar" aria-label="Cancelar">${ICO.no}</button></div>`;
     return `<div class="hv"><b>${m==null?'<span class="tbd">A definir</span>':fmtH(m)}</b><button type="button" class="ico" data-e="${i}" title="Editar horas" aria-label="Editar horas">${ICO.ed}</button>${aj?`<button type="button" class="ico" data-r="${i}" title="Voltar ao cálculo pelo horário" aria-label="Voltar ao cálculo pelo horário">${ICO.rs}</button>`:''}</div>${aj?'<span class="sub">ajustada</span>':''}`};
   const pinta=()=>{const tot=c.itens.reduce((t,i)=>t+(i.m??0),0),sem=c.itens.filter(i=>i.m==null).length;
@@ -718,10 +718,13 @@ function histCond(c){
     if(error){const m=String(error.message||'');if(/horas_dirso|schema cache|column/i.test(m))toast('Falta rodar o SQL da DIRSO (coluna horas_dirso).');else falha(error,'salvar as horas');return false}
     s.hd=hd;s.log=log;for(const x of c.itens)if(x.s===s&&x.d===it.d){x.aj=val!==null;x.m=val!==null?val:x.m0}
     c.min=c.itens.reduce((t,x)=>t+(x.m??0),0);c.sem=c.itens.filter(x=>x.m==null).length;edit=-1;pinta();renderDirso();toast('Horas salvas.');return true};
-  const confirma=async i=>{const h=$('#hqH').value.trim(),mi=$('#hqM').value.trim();
-    if(h===''&&mi===''){if(c.itens[i].aj)return grava(i,null);edit=-1;return pinta()}
-    const H=+h||0,M=+mi||0;if(!Number.isInteger(H)||!Number.isInteger(M)||H<0||M<0||M>59||H*60+M>1440)return toast('Informe de 0 a 24 horas e de 0 a 59 minutos.');
-    if(H*60+M===c.itens[i].m&&c.itens[i].aj){edit=-1;return pinta()}grava(i,H*60+M)};
+  const qtdH=t=>{t=String(t||'').trim().toLowerCase().replace(/\s+/g,'').replace(/h(oras?)?$/,'');if(!t)return null;
+    let m=/^(\d{1,2})(?:[.,](\d{1,2}))?$/.exec(t);if(m)return Math.round(parseFloat(m[1]+'.'+(m[2]||'0'))*60);
+    m=/^(\d{1,2})[h:](\d{1,2})(?:min)?$/.exec(t);if(m&&+m[2]<60)return (+m[1])*60+(+m[2]);return NaN};
+  const confirma=async i=>{const v=qtdH($('#hqH').value);
+    if(v===null){if(c.itens[i].aj)return grava(i,null);edit=-1;return pinta()}
+    if(Number.isNaN(v)||v>48*60)return toast('Informe a quantidade de horas, ex.: 6 ou 6,5.');
+    if(v===c.itens[i].m&&c.itens[i].aj){edit=-1;return pinta()}grava(i,v)};
   $('#hcBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.e!=null){edit=+d.e;return pinta()}if(d.x!=null){edit=-1;return pinta()}if(d.ok!=null)return confirma(+d.ok);if(d.r!=null)return grava(+d.r,null);
     if(d.id){const s=db.sol.find(x=>x.id===d.id);if(s)ficha(s)}});
