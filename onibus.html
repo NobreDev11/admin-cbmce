@@ -880,7 +880,7 @@ function histCond(c){
   $('#hcBody').addEventListener('keydown',e=>{if(!e.target.classList.contains('hq'))return;if(e.key==='Enter'){e.preventDefault();confirma(edit)}if(e.key==='Escape'){e.preventDefault();e.stopPropagation();edit=-1;pinta()}});
   pinta()}
 ['#drDe','#drAte','#dSt','#dOrd','#dLanc','#dZero','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
-$('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l=dirsoDados();
+$('#dExport').onclick=()=>{const q=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'},l=dirsoDados();
   const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas','Ajustada','Lançamento DIRSO'];
   const rows=l.flatMap(c=>c.itens.map(({s,d,m,aj,ok})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',','),aj?'Sim':'',ok?'Confirmado':'Pendente']));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
@@ -965,7 +965,7 @@ $('#cads').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     confirmar(`Excluir "${CADS[k].lbl(x)}"?${uso?` Ele aparece em ${uso} solicitação(ões), que manterão o nome registrado.`:''}`,async()=>{const {error}=await sb.from(T_CAD).delete().eq('id',x.id);if(error)return falha(error,'excluir');await recarregar();toast('Excluído.')})}});
 
 /* ---------- exportar CSV ---------- */
-$('#bExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+$('#bExport').onclick=()=>{const q=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const cab=['Número','Situação','Registrada em','Solicitante','Setor','Contato','Local','Horário no local','Saída de','Finalidade','Datas','Saída','Chegada','Viatura','Condutor','Qtd. passageiros','Passageiros','Observações'];
   const rows=filtrar().map(s=>[s.numero,s.status,s.criado,ouT(s.solicitante),s.setor,s.contato,ouT(s.local),hlTxt(s),s.saidaDe,s.finalidade,ouT(s.datas.map(br).join(', ')),s.saida||'A definir',s.chegada,ouT(s.viatura),ouT(s.condutor),s.qtd,s.passageiros.map(p=>p.nome+(p.ident?' ('+p.ident+')':'')).join(' | '),s.obs]);
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
