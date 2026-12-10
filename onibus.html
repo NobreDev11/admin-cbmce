@@ -79,6 +79,7 @@ button.del{color:var(--red2)}
 .filters.dfil{grid-template-columns:repeat(4,minmax(0,1fr))}
 th.dn,td.dn{text-align:right;white-space:nowrap}td.hrs{font-weight:700;color:var(--red)}
 .dlist{width:100%;border-collapse:collapse;font-size:14px}.dlist th,.dlist td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dlist tfoot td{font-weight:700;border-bottom:0}
+.hin{width:78px;min-height:36px;padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:860px){.filters{grid-template-columns:1fr 1fr}.filters .q{grid-column:1/-1}}
 @media(max-width:860px){.filters.dfil{grid-template-columns:1fr 1fr}}
 .scroll{overflow-x:auto}
@@ -403,7 +404,7 @@ function gate(msg){const g=$('#gate');g.innerHTML=msg;g.hidden=false;document.qu
 /* ---------- dados (Supabase) ---------- */
 const fromRow=r=>({id:r.id,numero:r.numero,criado:fmtTs(r.created_at),solicitante:r.solicitante,setor:r.setor||'',contato:r.contato||'',local:r.local,saidaDe:r.saida_de||'',finalidade:r.finalidade||'',
   datas:(r.datas||[]).slice().sort(),saida:(r.saida||'').slice(0,5),chegada:(r.chegada||'').slice(0,5),hl:(r.hora_local||'').slice(0,5),hlf:(r.hora_local_fim||'').slice(0,5),viaturaId:r.viatura_id,viatura:r.viatura||'',condutorId:r.condutor_id,condutor:r.condutor||'',
-  passageiros:Array.isArray(r.passageiros)?r.passageiros:[],qtd:r.qtd||0,status:r.status,obs:r.obs||'',log:Array.isArray(r.log)?r.log:[],link:!!r.origem_link});
+  passageiros:Array.isArray(r.passageiros)?r.passageiros:[],qtd:r.qtd||0,status:r.status,obs:r.obs||'',log:Array.isArray(r.log)?r.log:[],link:!!r.origem_link,hd:r.horas_dirso&&typeof r.horas_dirso==='object'&&!Array.isArray(r.horas_dirso)?r.horas_dirso:{}});
 const toRow=s=>({solicitante:s.solicitante,setor:s.setor,contato:s.contato,local:s.local,saida_de:s.saidaDe,finalidade:s.finalidade,datas:s.datas,saida:s.saida||null,chegada:s.chegada||null,hora_local:s.hl||null,hora_local_fim:s.hlf||null,
   viatura_id:s.viaturaId||null,viatura:s.viatura,condutor_id:s.condutorId||null,condutor:s.condutor,passageiros:s.passageiros,qtd:s.qtd,status:s.status,obs:s.obs,log:s.log});
 async function loadAll(){
@@ -673,7 +674,7 @@ function dirsoDados(){
   for(const s of db.sol){if(s.status==='Cancelada'||!s.condutor)continue;if(st==='Concluída'&&s.status!=='Concluída')continue;
     const ds=s.datas.filter(d=>(!de||d>=de)&&(!ate||d<=ate)&&(st!=='ate-hoje'||d<=h));if(!ds.length)continue;
     const k=chaveCond(s.condutor);if(!g.has(k))g.set(k,{nome:s.condutor,itens:[],min:0,sem:0,dias:new Set()});
-    const c=g.get(k),m=duracao(s);for(const d of ds){c.dias.add(d);c.itens.push({s,d,m});if(m===null)c.sem++;else c.min+=m}}
+    const c=g.get(k),m0=duracao(s);for(const d of ds){const aj=Number.isFinite(s.hd[d]),m=aj?s.hd[d]:m0;c.dias.add(d);c.itens.push({s,d,m,aj,m0});if(m===null)c.sem++;else c.min+=m}}
   const q=chaveCond($('#dQ').value);
   return [...g.values()].filter(c=>!q||chaveCond(c.nome).includes(q)).map(c=>(c.itens.sort((x,y)=>x.d.localeCompare(y.d)||x.s.numero.localeCompare(y.s.numero)),c)).sort((a,b)=>b.min-a.min||a.nome.localeCompare(b.nome,'pt-BR'))}
 function renderDirso(){
@@ -684,18 +685,38 @@ function renderDirso(){
   $('#tDirso tbody').innerHTML=l.length?l.map((c,i)=>`<tr><td class="n">${esc(c.nome)}</td><td class="dn">${new Set(c.itens.map(x=>x.s.id)).size}</td><td class="dn">${c.dias.size}</td><td class="dn hrs">${fmtH(c.min)}</td><td class="dn">${c.sem?`<span class="tbd">${c.sem}</span>`:'0'}</td><td class="nw"><button class="sm" data-i="${i}">Histórico</button></td></tr>`).join('')
     :`<tr><td colspan="6" class="empty">Nenhum condutor com missões nesse período.</td></tr>`;
   $('#tDirso').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)histCond(l[+b.dataset.i])}}
+const hhmm=m=>m==null?'':String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const lerH=t=>{t=String(t||'').trim().replace(/h/i,':').replace(',','.');if(!t)return null;let m=/^(\d{1,2})(?::(\d{1,2}))?$/.exec(t);if(m){const h=+m[1],mi=+(m[2]||0);return mi<60&&h<=24?h*60+mi:NaN}
+  m=/^(\d{1,2})\.(\d{1,2})$/.exec(t);if(m){const v=Math.round(parseFloat(t)*60);return v<=1440?v:NaN}return NaN};
 function histCond(c){
-  abrir('Histórico — '+c.nome,`<p class="sub" style="margin:0 0 10px">${c.itens.length} saída(s) em ${c.dias.size} dia(s) · ${fmtH(c.min)}${c.sem?` · ${c.sem} sem horário completo`:''}</p>
-   <div class="scroll"><table class="dlist"><thead><tr><th>Data</th><th>Nº</th><th>Destino</th><th>Horário</th><th>Situação</th><th class="dn">Horas</th><th></th></tr></thead><tbody>
-   ${c.itens.map(({s,d,m})=>`<tr><td class="nw">${br(d)}</td><td class="nw">${esc(s.numero)}</td><td>${ou(s.local)}<span class="sub">${esc(s.viatura)}</span></td><td class="nw">${s.saida?hr(s):(s.hl?'No local '+esc(hlTxt(s)):hr(s))}</td><td><span class="st ${stc(s.status)}">${esc(s.status)}</span></td><td class="dn">${m===null?'<span class="tbd">A definir</span>':fmtH(m)}</td><td><button class="sm" data-id="${s.id}">Ver</button></td></tr>`).join('')}
-   </tbody><tfoot><tr><td colspan="5">Total</td><td class="dn">${fmtH(c.min)}</td><td></td></tr></tfoot></table></div>`,
+  abrir('Histórico — '+c.nome,`<p class="sub" id="hcRes" style="margin:0 0 10px"></p>
+   <p class="hint" style="margin:0 0 10px">As horas de cada missão podem ser corrigidas: digite no campo (ex.: 07:30) e saia do campo para salvar. O valor ajustado vale só para a DIRSO e fica registrado nas movimentações da solicitação. Use ↺ para voltar ao cálculo pelo horário.</p>
+   <div class="scroll"><table class="dlist"><thead><tr><th>Data</th><th>Nº</th><th>Destino</th><th>Horário</th><th>Situação</th><th class="dn">Horas</th><th></th></tr></thead><tbody id="hcBody"></tbody>
+   <tfoot><tr><td colspan="5">Total</td><td class="dn" id="hcTot"></td><td></td></tr></tfoot></table></div>`,
    '<button type="button" id="hcFechar">Fechar</button>');
   $('#hcFechar').onclick=()=>dlg.close();
-  $('#dlgB').querySelector('tbody').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(s)ficha(s)}}
+  const pinta=()=>{const tot=c.itens.reduce((t,i)=>t+(i.m??0),0),sem=c.itens.filter(i=>i.m==null).length;
+    $('#hcRes').textContent=`${c.itens.length} saída(s) em ${c.dias.size} dia(s) · ${fmtH(tot)}${sem?` · ${sem} sem horário completo`:''}`;$('#hcTot').textContent=fmtH(tot);
+    $('#hcBody').innerHTML=c.itens.map(({s,d,m,aj},i)=>`<tr><td class="nw">${br(d)}</td><td class="nw">${esc(s.numero)}</td><td>${ou(s.local)}<span class="sub">${esc(s.viatura)}</span></td><td class="nw">${s.saida?hr(s):(s.hl?'No local '+esc(hlTxt(s)):hr(s))}</td><td><span class="st ${stc(s.status)}">${esc(s.status)}</span></td>
+      <td class="dn"><input class="hin" data-i="${i}" value="${hhmm(m)}" placeholder="--:--" inputmode="numeric" maxlength="5" aria-label="Horas em ${br(d)}, Nº ${esc(s.numero)}">${aj?'<span class="sub">ajustada</span>':''}</td>
+      <td class="nw">${aj?`<button class="sm" data-r="${i}" title="Voltar ao cálculo pelo horário" aria-label="Voltar ao cálculo pelo horário">↺</button> `:''}<button class="sm" data-id="${s.id}">Ver</button></td></tr>`).join('')};
+  const grava=async(i,val)=>{const it=c.itens[i],s=it.s,hd={...s.hd};
+    if(val===null)delete hd[it.d];else hd[it.d]=val;
+    const log=[...s.log,logItem(val===null?`Horas DIRSO de ${br(it.d)} voltaram ao cálculo pelo horário`:`Horas DIRSO de ${br(it.d)} ajustadas para ${fmtH(val)} (${s.condutor})`)];
+    const {error}=await withTimeout(sb.from(T_SOL).update({horas_dirso:hd,log}).eq('id',s.id)).catch(e=>({error:e}));
+    if(error){const m=String(error.message||'');if(/horas_dirso|schema cache|column/i.test(m))toast('Falta rodar o SQL da DIRSO (coluna horas_dirso).');else falha(error,'salvar as horas');pinta();return}
+    s.hd=hd;s.log=log;for(const x of c.itens)if(x.s===s&&x.d===it.d){x.aj=val!==null;x.m=val!==null?val:x.m0}
+    c.min=c.itens.reduce((t,x)=>t+(x.m??0),0);c.sem=c.itens.filter(x=>x.m==null).length;pinta();renderDirso();toast('Horas salvas.')};
+  $('#hcBody').addEventListener('change',e=>{const inp=e.target.closest('.hin');if(!inp)return;const i=+inp.dataset.i,it=c.itens[i],v=lerH(inp.value);
+    if(Number.isNaN(v)){toast('Use horas e minutos, ex.: 07:30.');inp.value=hhmm(it.m);return}
+    if(v===null){if(it.aj)grava(i,null);return}if(v===it.m&&it.aj)return;grava(i,v)});
+  $('#hcBody').addEventListener('click',e=>{const r=e.target.closest('button[data-r]');if(r)return grava(+r.dataset.r,null);
+    const b=e.target.closest('button[data-id]');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(s)ficha(s)});
+  pinta()}
 ['#drDe','#drAte','#dSt','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
 $('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l=dirsoDados();
-  const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas'];
-  const rows=l.flatMap(c=>c.itens.map(({s,d,m})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',',')]));
+  const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas','Ajustada'];
+  const rows=l.flatMap(c=>c.itens.map(({s,d,m,aj})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',','),aj?'Sim':'']));
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   a.download='onibus-dirso-'+hoje()+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Planilha gerada ('+rows.length+' linhas).')};
 
