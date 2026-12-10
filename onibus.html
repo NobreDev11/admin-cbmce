@@ -76,7 +76,11 @@ button.del{color:var(--red2)}
 .stat b{display:block;font-size:28px;line-height:1.1;color:var(--red)}
 .stat span{color:var(--mute);font-size:14px}
 .filters{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.filters.dfil{grid-template-columns:repeat(4,minmax(0,1fr))}
+th.dn,td.dn{text-align:right;white-space:nowrap}td.hrs{font-weight:700;color:var(--red)}
+.dlist{width:100%;border-collapse:collapse;font-size:14px}.dlist th,.dlist td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.dlist tfoot td{font-weight:700;border-bottom:0}
 @media(max-width:860px){.filters{grid-template-columns:1fr 1fr}.filters .q{grid-column:1/-1}}
+@media(max-width:860px){.filters.dfil{grid-template-columns:1fr 1fr}}
 .scroll{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
@@ -176,6 +180,7 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
     <a href="#nova" data-v="nova"><span class="longo">Nova solicitação</span><span class="curto">+ Nova</span></a>
     <a href="#historico" data-v="historico">Histórico</a>
     <a href="#cadastros" data-v="cadastros">Cadastros</a>
+    <a href="#dirso" data-v="dirso">DIRSO</a>
     <a href="#acessos" data-v="acessos" id="navAcessos" hidden>Acessos</a>
   </nav>
 </header>
@@ -315,6 +320,23 @@ button.wa{border-color:#25d366;color:#128c4a}button.wa:hover{border-color:#128c4
   <div class="cads" id="cads"></div>
 </section>
 
+<!-- DIRSO: horas por condutor -->
+<section id="v-dirso" hidden>
+  <div class="head"><div><h2>DIRSO — horas por condutor</h2><p id="dSub">Horas somadas a partir do histórico de solicitações de cada condutor.</p></div>
+    <div class="row"><button type="button" id="dExport">Exportar CSV</button></div></div>
+  <div class="stats" id="dStats"></div>
+  <div class="card">
+    <div class="filters dfil">
+      <div><label for="drDe">De</label><input type="date" id="drDe"></div>
+      <div><label for="drAte">Até</label><input type="date" id="drAte"></div>
+      <div><label for="dSt">Situação</label><select id="dSt"><option value="">Todas, menos canceladas</option><option value="Concluída">Só concluídas</option><option value="ate-hoje">Até hoje (já realizadas)</option></select></div>
+      <div><label for="dQ">Condutor</label><input id="dQ" placeholder="Buscar condutor…"></div>
+    </div>
+    <div class="scroll"><table class="stack" id="tDirso"><thead><tr><th>Condutor</th><th class="dn">Missões</th><th class="dn">Dias</th><th class="dn">Horas</th><th class="dn">Sem horário</th><th></th></tr></thead><tbody></tbody></table></div>
+    <p class="hint" style="margin-top:12px">Cada missão conta da saída até a chegada. Se faltar uma das duas, usa o horário no local (início e término). A duração vale para cada data da solicitação. Missões sem horário completo aparecem em "Sem horário" e não entram na soma.</p>
+  </div>
+</section>
+
 <!-- ACESSOS (só administrador do portal) -->
 <section id="v-acessos" hidden>
   <div class="head"><div><h2>Acessos — operadores do Ônibus</h2><p>Quem entra só neste sistema, com login próprio em <b id="linkOnibus"></b>. Operador não abre o portal nem os outros painéis.</p></div>
@@ -393,20 +415,20 @@ async function loadAll(){
   db={cad,sol:sol.map(fromRow)};
 }
 async function recarregar(){try{await withTimeout(loadAll(),30000)}catch(e){falha(e,'atualizar os dados');return false}
-  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='nova')fillSelects();return true}
+  const v=location.hash.slice(1);if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='nova')fillSelects();return true}
 const hr=s=>s.saida?esc(s.saida)+(s.chegada?' – '+esc(s.chegada):''):'<span class="tbd">A definir</span>';
 const hlTxt=s=>s.hl?s.hl+(s.hlf?' às '+s.hlf:''):'';
 const hrTxt=s=>s.saida?s.saida+(s.chegada?' às '+s.chegada:''):'A definir';
 const logItem=(a,k)=>k?{q:agora(),a,u:me.email,k}:{q:agora(),a,u:me.email};
 
 /* ---------- navegação ---------- */
-const VIEWS=['nova','historico','cadastros','acessos'];
+const VIEWS=['nova','historico','cadastros','dirso','acessos'];
 function route(){if(!ready)return;
   let v=location.hash.slice(1);if(!VIEWS.includes(v)||(v==='acessos'&&!me.admin))v='historico';
   $('#gate').hidden=true;
   document.querySelectorAll('main>section').forEach(s=>s.hidden=s.id!=='v-'+v);
   document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');try{a.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}}else a.removeAttribute('aria-current')});
-  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='acessos')loadOps();
+  if(v==='historico')renderHist();if(v==='cadastros')renderCads();if(v==='dirso')renderDirso();if(v==='acessos')loadOps();
   if(v==='nova'){fillSelects();if(!editId&&!$('#solNum').textContent)resetForm()}
   window.scrollTo(0,0)}
 addEventListener('hashchange',route);
@@ -624,6 +646,45 @@ function renderHist(){
 }
 ['#fQ','#fSt','#fVtr','#fDe','#fAte'].forEach(s=>$(s).addEventListener('input',renderHist));
 $('#tHist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(!s)return;if(b.dataset.a==='ver')ficha(s);else carregar(s)});
+
+
+/* ---------- DIRSO: horas por condutor ---------- */
+const minDe=t=>{const m=/^(\d\d):(\d\d)/.exec(t||'');return m?(+m[1])*60+(+m[2]):null};
+function duracao(s){// minutos por data, ou null quando falta horário
+  let a=minDe(s.saida),b=minDe(s.chegada);if(a===null||b===null){a=minDe(s.hl);b=minDe(s.hlf)}
+  if(a===null||b===null)return null;let d=b-a;if(d<=0)d+=1440;return d}
+const fmtH=m=>{const h=Math.floor(m/60),r=Math.round(m%60);return h+'h'+(r?String(r).padStart(2,'0'):'')};
+const chaveCond=n=>String(n||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+function dirsoDados(){
+  const de=$('#drDe').value,ate=$('#drAte').value,st=$('#dSt').value,h=hoje(),g=new Map();
+  for(const s of db.sol){if(s.status==='Cancelada'||!s.condutor)continue;if(st==='Concluída'&&s.status!=='Concluída')continue;
+    const ds=s.datas.filter(d=>(!de||d>=de)&&(!ate||d<=ate)&&(st!=='ate-hoje'||d<=h));if(!ds.length)continue;
+    const k=chaveCond(s.condutor);if(!g.has(k))g.set(k,{nome:s.condutor,itens:[],min:0,sem:0,dias:new Set()});
+    const c=g.get(k),m=duracao(s);for(const d of ds){c.dias.add(d);c.itens.push({s,d,m});if(m===null)c.sem++;else c.min+=m}}
+  const q=chaveCond($('#dQ').value);
+  return [...g.values()].filter(c=>!q||chaveCond(c.nome).includes(q)).map(c=>(c.itens.sort((x,y)=>x.d.localeCompare(y.d)||x.s.numero.localeCompare(y.s.numero)),c)).sort((a,b)=>b.min-a.min||a.nome.localeCompare(b.nome,'pt-BR'))}
+function renderDirso(){
+  const l=dirsoDados(),tot=l.reduce((t,c)=>t+c.min,0),miss=new Set(l.flatMap(c=>c.itens.map(i=>i.s.id))).size,sem=l.reduce((t,c)=>t+c.sem,0);
+  const semCond=db.sol.filter(s=>s.status!=='Cancelada'&&!s.condutor).length;
+  $('#dStats').innerHTML=[[fmtH(tot),'Horas no período'],[l.length,'Condutores'],[miss,'Missões'],[sem,'Sem horário completo']].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('');
+  $('#dSub').textContent='Horas somadas a partir do histórico de solicitações de cada condutor.'+(semCond?` ${semCond} solicitação(ões) ainda sem condutor não entram aqui.`:'');
+  $('#tDirso tbody').innerHTML=l.length?l.map((c,i)=>`<tr><td class="n">${esc(c.nome)}</td><td class="dn">${new Set(c.itens.map(x=>x.s.id)).size}</td><td class="dn">${c.dias.size}</td><td class="dn hrs">${fmtH(c.min)}</td><td class="dn">${c.sem?`<span class="tbd">${c.sem}</span>`:'0'}</td><td class="nw"><button class="sm" data-i="${i}">Histórico</button></td></tr>`).join('')
+    :`<tr><td colspan="6" class="empty">Nenhum condutor com missões nesse período.</td></tr>`;
+  $('#tDirso').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)histCond(l[+b.dataset.i])}}
+function histCond(c){
+  abrir('Histórico — '+c.nome,`<p class="sub" style="margin:0 0 10px">${c.itens.length} saída(s) em ${c.dias.size} dia(s) · ${fmtH(c.min)}${c.sem?` · ${c.sem} sem horário completo`:''}</p>
+   <div class="scroll"><table class="dlist"><thead><tr><th>Data</th><th>Nº</th><th>Destino</th><th>Horário</th><th>Situação</th><th class="dn">Horas</th><th></th></tr></thead><tbody>
+   ${c.itens.map(({s,d,m})=>`<tr><td class="nw">${br(d)}</td><td class="nw">${esc(s.numero)}</td><td>${ou(s.local)}<span class="sub">${esc(s.viatura)}</span></td><td class="nw">${s.saida?hr(s):(s.hl?'No local '+esc(hlTxt(s)):hr(s))}</td><td><span class="st ${stc(s.status)}">${esc(s.status)}</span></td><td class="dn">${m===null?'<span class="tbd">A definir</span>':fmtH(m)}</td><td><button class="sm" data-id="${s.id}">Ver</button></td></tr>`).join('')}
+   </tbody><tfoot><tr><td colspan="5">Total</td><td class="dn">${fmtH(c.min)}</td><td></td></tr></tfoot></table></div>`,
+   '<button type="button" id="hcFechar">Fechar</button>');
+  $('#hcFechar').onclick=()=>dlg.close();
+  $('#dlgB').querySelector('tbody').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;const s=db.sol.find(x=>x.id===b.dataset.id);if(s)ficha(s)}}
+['#drDe','#drAte','#dSt','#dQ'].forEach(x=>$(x).addEventListener('input',renderDirso));
+$('#dExport').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',l=dirsoDados();
+  const cab=['Condutor','Data','Número','Destino','Viatura','Saída','Chegada','Horário no local','Situação','Horas'];
+  const rows=l.flatMap(c=>c.itens.map(({s,d,m})=>[c.nome,br(d),s.numero,s.local||'A definir',s.viatura,s.saida,s.chegada,hlTxt(s),s.status,m===null?'A definir':(m/60).toFixed(2).replace('.',',')]));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+[cab,...rows].map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  a.download='onibus-dirso-'+hoje()+'.csv';document.body.appendChild(a);a.click();a.remove();toast('Planilha gerada ('+rows.length+' linhas).')};
 
 /* ---------- diálogo / ficha ---------- */
 const dlg=$('#dlg');$('#dlgX').onclick=()=>dlg.close();
