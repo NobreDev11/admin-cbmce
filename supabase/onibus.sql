@@ -88,6 +88,8 @@ ALTER TABLE public.onibus_solicitacoes ADD COLUMN IF NOT EXISTS hora_local_fim t
 CREATE INDEX IF NOT EXISTS onibus_solicitacoes_datas_idx ON public.onibus_solicitacoes USING gin (datas);
 
 -- Número automático AAAA/NNNN (no fuso de Fortaleza), sem repetir mesmo com dois cadastros ao mesmo tempo.
+-- Atenção: depois de usar supabase/onibus-arquivo.sql, se rodar este arquivo de novo, rode também o onibus-arquivo.sql
+-- (a versão de lá continua a numeração contando os pedidos arquivados).
 CREATE OR REPLACE FUNCTION public.onibus_numero()
 RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
