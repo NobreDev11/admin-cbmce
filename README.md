@@ -17,6 +17,9 @@ Painel central do CBMCE. Login único: o mesmo e-mail e senha de administrador d
 - `config.js`: endereço do Supabase e chave **publicável** (`sb_publishable_...`), a mesma do Checklist.
   Nunca colocar aqui a `service_role`/chave secreta.
 - `vercel.json`: redirecionamentos e o proxy para o Checklist.
+- `rastro.js`: cópia local do contador de uso anônimo (original no repo `cbmce-aluno-escala`). Fica aqui para
+  as páginas com login não carregarem código de outro site. Os eventos continuam indo para o painel de estatísticas.
+  Ao mudar o original, copiar para cá mantendo o `BASE` fixo.
 
 ## Publicar na Vercel
 1. Crie um repositório (ex.: `NobreDev11/admin-cbmce`) com estes arquivos e importe na Vercel.
