@@ -1021,7 +1021,7 @@ async function entrar(session){
   const ok=await withTimeout(sb.rpc('is_onibus'));
   if(ok.error){const m=ok.error.message||'';if(/is_onibus|could not find|does not exist/i.test(m)){gate('O Ônibus ainda não foi instalado no Supabase (rodar <b>supabase/onibus.sql</b> — ver README).');return false}throw ok.error}
   if(ok.data!==true)return null;
-  const adm=await withTimeout(sb.rpc('is_admin'));
+  const adm=await withTimeout(sb.rpc('is_admin_de',{p_sistema:'onibus'}));
   me={email:nomeUsuario(session.user.email),admin:!adm.error&&adm.data===true};
   $('#userEmail').textContent=me.email;$('#tools').hidden=false;$('#nav').hidden=false;
   $('#navAcessos').hidden=!me.admin;$('#bPortal').hidden=!me.admin;$('#bSair').hidden=me.admin;

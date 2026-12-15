@@ -106,13 +106,17 @@ CREATE POLICY "onibus operador ve a si mesmo" ON public.onibus_operadores
 
 -- 6) Página dos Usuários: cada admin liga/desliga (e, na Escala, troca o link) só do seu sistema.
 --    A linha de portal_pages tem o mesmo nome do sistema (checklist, escala, mata-branca, onibus).
+-- O portal grava com upsert (INSERT ... ON CONFLICT UPDATE): a regra de INSERT também precisa aceitar.
+DROP POLICY IF EXISTS "admin insert portal pages" ON public.portal_pages;
+CREATE POLICY "admin insert portal pages" ON public.portal_pages
+  FOR INSERT TO authenticated WITH CHECK (public.is_admin_de(id));
 DROP POLICY IF EXISTS "admin update portal pages" ON public.portal_pages;
 CREATE POLICY "admin update portal pages" ON public.portal_pages
   FOR UPDATE TO authenticated USING (public.is_admin_de(id)) WITH CHECK (public.is_admin_de(id));
 
 COMMIT;
 
--- Conferência: deve mostrar 18 regras usando is_admin_de.
+-- Conferência: deve mostrar 19 regras usando is_admin_de.
 SELECT count(*) AS regras_com_is_admin_de
   FROM pg_policies
  WHERE schemaname IN ('public', 'storage')

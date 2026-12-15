@@ -83,6 +83,15 @@ remover e "Minha senha". Mesmas regras do Admin → Acessos do Checklist: só ad
 a si mesmo; sempre fica pelo menos um administrador; senha de 10 a 72 caracteres; conta já nasce confirmada.
 Quem é criado aqui entra no portal, no admin do Checklist e no admin do Mata Branca (mesmo login).
 
+### Administrador geral × administrador de sistema
+- **Geral** (`admin_users`, `is_admin()`): entra em todos os sistemas e é o único que gerencia os acessos.
+- **De sistema** (`admin_sistemas`): Checklist, Escala, Mata Branca e/ou Ônibus. No portal vê só os cartões dos seus
+  sistemas e "Minha conta". O do Ônibus também exclui solicitações e gerencia operadores; o da Escala troca o link do PDF.
+- No banco, as regras usam `is_admin_de('<sistema>')` (sim para o geral ou para o admin daquele sistema).
+- **Uma vez:** Supabase → SQL Editor → `supabase/admin_sistemas.sql` → Run. Se rodar de novo `mata_branca.sql`,
+  `onibus.sql` ou `portal_pages.sql`, rode o `admin_sistemas.sql` depois.
+- Fica só com o geral: `caderno_*`, `sisvtr_frota`, `admin_users` e a criação de contas.
+
 Servidor: `api/admins.js` (função da Vercel, sem dependências). **Configurar uma vez** na Vercel, projeto
 `admin-cbmce` → Settings → Environment Variables: `SUPABASE_SERVICE_ROLE_KEY` = a mesma chave secreta
 (service_role / sb_secret) que já está no projeto `vistoria-whatsapp`. Depois: Deployments → Redeploy.

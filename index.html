@@ -111,6 +111,10 @@
     .acc-item strong { word-break: break-all; font-size: 14px; }
     .acc-item .muted { margin: 2px 0 0; }
     .acc-item .access-actions .btn { padding: 6px 10px; font-size: 13px; }
+    .acc-tag { display: inline-block; font-size: 11px; font-weight: 700; color: var(--muted, #555); border: 1px solid var(--border); padding: 1px 6px; border-radius: 999px; margin: 4px 4px 0 0; }
+    .acc-scope { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 4px 0 8px; }
+    .acc-scope label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+    .acc-scope input { width: auto; margin: 0; }
     .you { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ok); background: var(--ok-soft); padding: 2px 6px; border-radius: 999px; margin-left: 6px; }
     .btn-danger { color: var(--err); border-color: var(--err); }
     footer { color: var(--muted); font-size: 12px; padding: 16px 0 24px; text-align: center; }
@@ -159,7 +163,7 @@
           <div class="access-head">
             <div>
               <h2 id="accessTitle">👤 Acessos</h2>
-              <p class="muted">Quem pode entrar neste painel (e nos painéis do Checklist, Escala e Ônibus). Mesmo login para todos. Operadores do Ônibus (só o Ônibus) são criados dentro do Ônibus, aba Acessos.</p>
+              <p class="muted" id="accIntro">Quem pode entrar neste painel. Administrador <strong>geral</strong> entra em todos os sistemas e gerencia os acessos; administrador de <strong>sistema</strong> vê só os sistemas marcados. Mesmo login para todos. Operadores do Ônibus (só o Ônibus) são criados dentro do Ônibus, aba Acessos.</p>
             </div>
             <button class="btn btn-small" type="button" id="accNewBtn">+ Novo administrador</button>
           </div>
@@ -174,6 +178,7 @@
                 <button class="btn btn-alt btn-small" type="button" id="accCopy">Copiar</button>
               </span>
             </label>
+            <fieldset class="acc-scope" id="accScope"></fieldset>
             <p class="muted">A conta já nasce confirmada. Entregue a senha à pessoa por um canal seguro; ela pode trocar depois em "Minha senha".</p>
             <div class="access-actions">
               <button class="btn btn-small" type="submit" id="accCreate">Criar administrador</button>
@@ -208,31 +213,40 @@
       {
         name: "Página dos Usuários", icon: "👥",
         description: "Página pública (sem login) com os links para o efetivo: Checklist, Escala e outras páginas de usuário. Distribua este link.",
-        url: "/usuarios", button: "Abrir página", copy: true
+        url: "/usuarios", button: "Abrir página", copy: true, todos: true
       },
       {
         name: "Checklist ABTS14", icon: "✅",
         description: "Blocos, itens, perguntas, vistorias recebidas, resumo, acessos e configurações do checklist.",
-        url: "/admin", button: "Abrir admin do ABTS14", userPage: "checklist"
+        url: "/admin", button: "Abrir admin do ABTS14", userPage: "checklist", sistema: "checklist"
       },
       {
         name: "Checklist - Mata Branca", icon: "🌳",
         description: "VTR DIRSO Florestal (7ª CIA): blocos, itens, VTRs, perguntas, vistorias recebidas e resumo de alterações.",
-        url: "/mata-branca-admin", button: "Abrir admin do Mata Branca", userPage: "mata-branca"
+        url: "/mata-branca-admin", button: "Abrir admin do Mata Branca", userPage: "mata-branca", sistema: "mata-branca"
       },
       {
         name: "Ônibus", icon: "🚌",
         description: "Solicitações de transporte: solicitante, local, datas, horários, viatura, condutor e passageiros. Histórico, cadastros e operadores com login próprio.",
-        url: "/onibus", button: "Abrir Ônibus", userPage: "onibus"
+        url: "/onibus", button: "Abrir Ônibus", userPage: "onibus", sistema: "onibus"
       },
       { name: "SisDirso", icon: "📅", description: "Simulador e controle de plantões de DIRSO.", url: "", button: "Abrir SisDirso", userPage: "sisdirso" },
       {
         name: "Escala de Serviço", icon: "📋",
         description: "Consulta da escala por militar, função, data e permutas. O PDF exibido é o do link oficial abaixo.",
-        url: "/escala/", button: "Abrir Escala", userPage: "escala",
+        url: "/escala/", button: "Abrir Escala", userPage: "escala", sistema: "escala",
         linkSetting: { label: "Link da escala (Google Drive)", hint: "Todos veem a escala deste link. Só muda quando você salvar outro." }
       }
     ];
+
+    // Acesso por sistema (tabela admin_sistemas). Cartão sem "sistema" e sem "todos": só o admin geral vê.
+    const SISTEMAS = [
+      { id: "checklist", nome: "Checklist ABTS14" }, { id: "escala", nome: "Escala" },
+      { id: "mata-branca", nome: "Mata Branca" }, { id: "onibus", nome: "Ônibus" }
+    ];
+    const nomeSistema = (id) => (SISTEMAS.find((x) => x.id === id) || { nome: id }).nome;
+    let meuAcesso = { geral: false, sistemas: [] };
+    const podeVer = (s) => meuAcesso.geral || s.todos || (s.sistema && meuAcesso.sistemas.includes(s.sistema));
 
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -409,6 +423,27 @@
       } catch { return { ok: false, message: "O servidor não respondeu. Tente de novo." }; }
     }
 
+    // Escolha de acesso: "Todos os sistemas" (geral) ou um ou mais sistemas.
+    function scopeHtml(prefix, a) {
+      const geral = !a || a.geral;
+      return `<label><input type="radio" name="${prefix}-tipo" value="geral" ${geral ? "checked" : ""} /> Todos os sistemas (geral)</label>
+        <label><input type="radio" name="${prefix}-tipo" value="sistemas" ${geral ? "" : "checked"} /> Só os sistemas:</label>
+        ${SISTEMAS.map((x) => `<label><input type="checkbox" data-scope="${prefix}" value="${esc(x.id)}" ${a && a.sistemas && a.sistemas.includes(x.id) ? "checked" : ""} /> ${esc(x.nome)}</label>`).join("")}`;
+    }
+    function readScope(root, prefix) {
+      const tipo = root.querySelector(`input[name="${prefix}-tipo"]:checked`);
+      if (tipo && tipo.value === "geral") return { geral: true };
+      return { geral: false, sistemas: [...root.querySelectorAll(`[data-scope="${prefix}"]:checked`)].map((c) => c.value) };
+    }
+    // Marcar um sistema já escolhe "Só os sistemas".
+    document.addEventListener("change", (e) => {
+      const c = e.target.closest("[data-scope]");
+      if (!c || !c.checked) return;
+      const r = document.querySelector(`input[name="${c.dataset.scope}-tipo"][value="sistemas"]`);
+      if (r) r.checked = true;
+    });
+    const acessoTexto = (a) => a.geral ? "Geral (todos os sistemas)" : a.sistemas.map(nomeSistema).join(" · ");
+
     async function loadAdmins() {
       const list = $("accList");
       const res = await adminsApi({ action: "list" });
@@ -422,16 +457,22 @@
         <li class="acc-item">
           <div>
             <strong>${esc(a.email)}</strong>${a.isSelf ? '<span class="you">você</span>' : ""}
+            <div><span class="acc-tag">${esc(acessoTexto(a))}</span></div>
             <p class="muted">Último acesso: ${esc(fmtDate(a.lastSignInAt))}</p>
+            <form class="acc-scope" data-acc-scopeform="${esc(a.userId)}" hidden>
+              ${scopeHtml("u-" + a.userId, a)}
+              <button class="btn btn-small" type="submit">Salvar acesso</button>
+            </form>
           </div>
           <div class="access-actions">
+            ${a.isSelf ? "" : `<button class="btn btn-alt btn-small" type="button" data-acc-edit="${esc(a.userId)}">Alterar acesso</button>`}
             <button class="btn btn-alt btn-small" type="button" data-acc-reset="${esc(a.userId)}" data-acc-email="${esc(a.email)}">Redefinir senha</button>
             ${a.isSelf ? "" : `<button class="btn btn-alt btn-small btn-danger" type="button" data-acc-remove="${esc(a.userId)}" data-acc-email="${esc(a.email)}">Remover</button>`}
           </div>
         </li>`).join("") || '<li class="muted">Nenhum administrador.</li>';
     }
 
-    $("accNewBtn").onclick = () => { $("accForm").hidden = false; $("accPass").value = genPassword(); $("accEmail").focus(); };
+    $("accNewBtn").onclick = () => { $("accScope").innerHTML = scopeHtml("novo"); $("accForm").hidden = false; $("accPass").value = genPassword(); $("accEmail").focus(); };
     $("accCancel").onclick = () => { $("accForm").hidden = true; $("accForm").reset(); };
     $("accGen").onclick = () => { $("accPass").value = genPassword(); };
     $("accCopy").onclick = async () => {
@@ -445,12 +486,30 @@
       if (!email) return accMsg($("accMsg"), "Informe o e-mail.", true);
       if (password.length < 10 || password.length > 72) return accMsg($("accMsg"), "A senha precisa ter de 10 a 72 caracteres.", true);
       $("accCreate").disabled = true; $("accCreate").textContent = "Criando…";
-      const res = await adminsApi({ action: "create", email, password });
+      const acesso = readScope($("accForm"), "novo");
+      if (!acesso.geral && !acesso.sistemas.length) return accMsg($("accMsg"), "Marque pelo menos um sistema (ou escolha \"Todos os sistemas\").", true);
+      const res = await adminsApi({ action: "create", email, password, ...acesso });
       $("accCreate").disabled = false; $("accCreate").textContent = "Criar administrador";
       accMsg($("accMsg"), res.message, !res.ok);
       if (res.ok) { $("accForm").hidden = true; $("accForm").reset(); loadAdmins(); }
     });
+    $("accList").addEventListener("submit", async (e) => {
+      const form = e.target.closest("[data-acc-scopeform]");
+      if (!form) return;
+      e.preventDefault();
+      const userId = form.dataset.accScopeform, acesso = readScope(form, "u-" + userId);
+      if (!acesso.geral && !acesso.sistemas.length) return accMsg($("accMsg"), "Marque pelo menos um sistema (ou escolha \"Todos os sistemas\").", true);
+      const res = await adminsApi({ action: "set", userId, ...acesso });
+      accMsg($("accMsg"), res.message, !res.ok);
+      if (res.ok) loadAdmins();
+    });
     $("accList").addEventListener("click", async (e) => {
+      const edit = e.target.closest("[data-acc-edit]");
+      if (edit) {
+        const form = document.querySelector(`[data-acc-scopeform="${edit.dataset.accEdit}"]`);
+        if (form) form.hidden = !form.hidden;
+        return;
+      }
       const reset = e.target.closest("[data-acc-reset]"), remove = e.target.closest("[data-acc-remove]");
       if (reset) {
         const pw = window.prompt(`Nova senha para ${reset.dataset.accEmail} (10 a 72 caracteres).\nSugestão gerada abaixo — copie antes de confirmar:`, genPassword());
@@ -477,7 +536,7 @@
     function renderHub(email) {
       $("userEmail").textContent = email;
       $("userBox").hidden = false;
-      $("systems").innerHTML = SYSTEMS.map((s) => {
+      $("systems").innerHTML = SYSTEMS.filter(podeVer).map((s) => {
         const on = Boolean(s.url);
         return `
           <article class="card">
@@ -499,7 +558,13 @@
       show("hubView");
       loadToggles();
       loadLinks();
-      loadAdmins();
+      // Gerenciar acessos: só o admin geral. Os outros veem apenas "Minha senha".
+      for (const id of ["accNewBtn", "accForm", "accMsg", "accList"]) if (!meuAcesso.geral) $(id).hidden = true;
+      if (meuAcesso.geral) loadAdmins();
+      else {
+        $("accessTitle").textContent = "👤 Minha conta";
+        $("accIntro").textContent = "Você administra: " + meuAcesso.sistemas.map(nomeSistema).join(", ") + ". Para mudar isso, fale com o administrador geral.";
+      }
     }
 
     if (!cfg.supabaseUrl || !cfg.supabasePublishableKey || !window.supabase) {
@@ -517,10 +582,17 @@
         p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))
       ]);
 
-      // Mesma regra do Checklist: quem decide se é admin é o banco (is_admin()).
+      // Quem decide é o banco: is_admin() = geral; admin_sistemas = sistemas desta conta (RLS: só as próprias linhas).
       async function isAdmin() {
         const { data, error } = await withTimeout(sb.rpc("is_admin"));
-        return !error && data === true;
+        if (!error && data === true) { meuAcesso = { geral: true, sistemas: [] }; return true; }
+        const { data: user } = await sb.auth.getUser();
+        const uid = user && user.user && user.user.id;
+        if (!uid) return false;
+        const r = await withTimeout(sb.from("admin_sistemas").select("sistema").eq("user_id", uid));
+        const sistemas = r.error || !Array.isArray(r.data) ? [] : r.data.map((x) => x.sistema);
+        meuAcesso = { geral: false, sistemas };
+        return sistemas.length > 0;
       }
 
       async function enter(session) {
