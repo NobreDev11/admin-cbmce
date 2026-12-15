@@ -1,5 +1,5 @@
 // ADMIN CBMCE — Ônibus: contas dos OPERADORES (login próprio do /onibus).
-// Só um ADMINISTRADOR do portal usa (token da sessão + tabela admin_users).
+// Só o administrador GERAL (admin_users) ou o administrador do Ônibus (admin_sistemas, sistema 'onibus') usa.
 // Operador entra só no /onibus: não é administrador e não abre o portal nem os outros painéis.
 // Mesma variável da função de Acessos (api/admins.js), NUNCA no código: SUPABASE_SERVICE_ROLE_KEY.
 
@@ -51,6 +51,13 @@ async function inTable(table, userId) {
   return Array.isArray(r.data) && r.data.length > 0;
 }
 
+// Administrador de algum painel (geral ou de sistema): a conta não pode ser apagada nem ter a senha trocada por aqui.
+async function isAnyAdmin(userId) {
+  if (await inTable("admin_users", userId)) return true;
+  const r = await call(`/rest/v1/admin_sistemas?select=user_id&user_id=eq.${userId}`);
+  return r.ok && Array.isArray(r.data) && r.data.length > 0;
+}
+
 async function currentAdmin(req) {
   const auth = String(req.headers.authorization || "");
   const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
@@ -59,7 +66,9 @@ async function currentAdmin(req) {
   if (!r.ok) return null;
   const user = await r.json().catch(() => null);
   if (!user || !UUID_RE.test(String(user.id || ""))) return null;
-  return (await inTable("admin_users", user.id)) ? { id: user.id } : null;
+  if (await inTable("admin_users", user.id)) return { id: user.id };
+  const sis = await call(`/rest/v1/admin_sistemas?select=user_id&user_id=eq.${user.id}&sistema=eq.onibus`);
+  return sis.ok && Array.isArray(sis.data) && sis.data.length > 0 ? { id: user.id } : null;
 }
 
 async function list() {
@@ -131,7 +140,7 @@ async function reset(body) {
   const bad = checkPassword(body.password);
   if (bad) return { ok: false, message: bad };
   if (!(await inTable("onibus_operadores", userId))) return { ok: false, message: "Esse usuário não é operador do Ônibus." };
-  if (await inTable("admin_users", userId)) return { ok: false, message: "É administrador: redefina a senha pelo portal (Acessos)." };
+  if (await isAnyAdmin(userId)) return { ok: false, message: "É administrador: a senha é redefinida pelo portal (Acessos)." };
   const r = await call(`/auth/v1/admin/users/${userId}`, { method: "PUT", body: { password: body.password } });
   if (!r.ok) return { ok: false, message: friendly(errMsg(r.data, "")) };
   return { ok: true, message: "Senha redefinida." };
@@ -141,7 +150,7 @@ async function remove(body) {
   const userId = String(body.userId || "");
   if (!UUID_RE.test(userId)) return { ok: false, message: "Operador inválido." };
   if (!(await inTable("onibus_operadores", userId))) return { ok: false, message: "Esse usuário não é operador do Ônibus." };
-  if (await inTable("admin_users", userId)) {
+  if (await isAnyAdmin(userId)) {
     // Administrador: só tira da lista de operadores; a conta continua (acesso pelo portal).
     const d = await call(`/rest/v1/onibus_operadores?user_id=eq.${userId}`, { method: "DELETE" });
     if (!d.ok) return { ok: false, message: errMsg(d.data, "Não foi possível remover.") };
@@ -168,7 +177,7 @@ module.exports = async function handler(req, res) {
   if (!KEY) return res.status(503).json({ ok: false, setup: true, message: "Falta configurar SUPABASE_SERVICE_ROLE_KEY na Vercel (projeto admin-cbmce)." });
   try {
     const self = await currentAdmin(req);
-    if (!self) return res.status(401).json({ ok: false, message: "Só administrador do portal gerencia os operadores." });
+    if (!self) return res.status(401).json({ ok: false, message: "Só o administrador do Ônibus gerencia os operadores." });
     const body = (req.body && typeof req.body === "object") ? req.body : {};
     switch (body.action) {
       case "list": return res.status(200).json({ ok: true, operadores: await list() });

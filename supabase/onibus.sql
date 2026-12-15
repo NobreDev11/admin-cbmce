@@ -1,4 +1,6 @@
 -- ADMIN CBMCE — Ônibus (/onibus): controle de solicitações de transporte.
+-- ATENÇÃO: depois de rodar este arquivo, rode também supabase/admin_sistemas.sql (administrador por sistema),
+-- senão as regras deste arquivo voltam a aceitar só o administrador geral.
 -- Rodar UMA vez no Supabase do Checklist: Dashboard → SQL Editor → colar tudo → Run.
 -- Pode rodar de novo sem problema (não duplica nem apaga dados).
 --

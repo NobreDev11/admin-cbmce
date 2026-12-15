@@ -542,7 +542,7 @@
       try {
         const { data } = await withTimeout(sb.auth.getSession());
         if (!data.session) return location.replace("/?redirect=" + encodeURIComponent("/mata-branca-admin"));
-        const adm = await withTimeout(sb.rpc("is_admin"));
+        const adm = await withTimeout(sb.rpc("is_admin_de", { p_sistema: "mata-branca" }));
         if (adm.error || adm.data !== true) return location.replace("/?denied=1");
         $("userEmail").textContent = data.session.user.email || "";
         $("userBox").hidden = false;
