@@ -60,17 +60,6 @@ No cartão da Escala, o responsável cola o link do PDF (Google Drive, "Qualquer
 em **Salvar link**. Todo o efetivo vê a escala desse link; ninguém troca pela página da Escala.
 Fica em `portal_pages.link` (linha `escala`). **Uma vez:** rodar `supabase/portal_pages_link.sql` no SQL Editor.
 
-## SisVTR (`/sisvtr`)
-Dashboard da frota dentro do portal (`sisvtr.html`), com o **mesmo login** (sessão do portal + `is_admin()`).
-Sem sessão → volta ao login do portal e, depois de entrar, abre o SisVTR.
-- Dados: tabela `public.sisvtr_frota` no Supabase do Checklist. **Somente administradores** leem, editam e excluem (RLS `is_admin()`); nada é público.
-- Estrutura: `supabase/sisvtr_frota.sql`. Os **dados** (planilha `arquivo_pronto_para_dashboard.xlsx`) não ficam no GitHub:
-  são carregados uma vez pelo arquivo `sisvtr_dados_supabase.sql` (tabela + itens), guardado só no computador (pasta `SisVTR`).
-- **Uma vez:** Supabase do Checklist → SQL Editor → colar `sisvtr_dados_supabase.sql` → Run (deve mostrar 1224 itens). Pode rodar de novo sem duplicar.
-- **Só a 7ª CIA:** a página busca apenas `obm = '7ª CIA/1º BBM - CISP'` (constante `OBM_FIXA` em `sisvtr.html`). Para outra OBM, trocar a constante.
-- **Sem valores (R$):** a página não busca nem mostra a coluna `valor` (nem cartões, nem tabela, nem edição). O valor continua guardado no banco.
-- Mantido pelo chat SISVTR. O projeto antigo `NobreDev11/SisVTR` (login próprio, nunca publicado) não é usado aqui.
-
 ## Checklist - Mata Branca (`/mata-branca` e `/mata-branca-admin`)
 Mesmo padrão do Checklist ABTS14: página pública para o efetivo + painel administrativo com o login do portal.
 - **Página pública** `/mata-branca` (`mata-branca.html`, sem login): número do oficial, identificação, blocos com
@@ -89,7 +78,7 @@ Mesmo padrão do Checklist ABTS14: página pública para o efetivo + painel admi
 Seção **Acessos** no fim do portal: listar administradores, criar (senha gerada ou digitada), redefinir senha,
 remover e "Minha senha". Mesmas regras do Admin → Acessos do Checklist: só administrador usa; ninguém remove
 a si mesmo; sempre fica pelo menos um administrador; senha de 10 a 72 caracteres; conta já nasce confirmada.
-Quem é criado aqui entra no portal, no admin do Checklist, no SisVTR e no admin do Mata Branca (mesmo login).
+Quem é criado aqui entra no portal, no admin do Checklist e no admin do Mata Branca (mesmo login).
 
 Servidor: `api/admins.js` (função da Vercel, sem dependências). **Configurar uma vez** na Vercel, projeto
 `admin-cbmce` → Settings → Environment Variables: `SUPABASE_SERVICE_ROLE_KEY` = a mesma chave secreta
